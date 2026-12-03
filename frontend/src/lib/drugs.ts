@@ -13,6 +13,8 @@ export interface ResolvedMedication {
   source: string;
   source_ref?: string;
   source_accessed?: string | null;
+  /** Name of the reviewer, only when the server sends one. Shown as given; never invented in the UI. */
+  reviewed_by?: string;
   match_type: MatchType;
   matched_name: string;
   strength: string;
@@ -39,6 +41,7 @@ export interface DrugSuggestion {
   source: string;
   source_ref?: string;
   source_accessed?: string | null;
+  reviewed_by?: string;
 }
 
 export function searchDrugs(q: string, limit = 8): Promise<{ results: DrugSuggestion[] }> {

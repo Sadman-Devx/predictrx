@@ -30,6 +30,7 @@ const NAV: NavItem[] = [
   { to: "/", key: "nav.dashboard", icon: "dashboard", end: true, roles: STAFF },
   { to: "/patients", key: "nav.patients", icon: "patients", roles: STAFF },
   { to: "/scan", key: "nav.scan", icon: "scan", also: ["/medications", "/review"], roles: STAFF },
+  { to: "/quick-check", key: "nav.quickcheck", icon: "search", roles: STAFF },
   { to: "/analysis", key: "nav.analysis", icon: "analyses", roles: STAFF },
   { to: "/follow-ups", key: "nav.followups", icon: "shield-check", roles: ["doctor", "pharmacist"] },
   { to: "/review-queue", key: "nav.reviewqueue", icon: "list", roles: ["doctor", "pharmacist"] },

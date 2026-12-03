@@ -15,11 +15,13 @@ import trustBn from "./trustqueue.bn.json";
 import trustEn from "./trustqueue.en.json";
 import patientNameBn from "./patientname.bn.json";
 import patientNameEn from "./patientname.en.json";
+import v2Bn from "./v2.bn.json";
+import v2En from "./v2.en.json";
 
 // The Evidence panel strings live in their own small files (evidence.bn.json / evidence.en.json) and are merged here,
 // so every UI string still comes from i18n files and nothing is hard-coded in a component.
-const bn = { ...bnBase, ...evidenceBn, ...listBn, ...accountBn, ...evalBn, ...insightsBn, ...trustBn, ...patientNameBn };
-const en = { ...enBase, ...evidenceEn, ...listEn, ...accountEn, ...evalEn, ...insightsEn, ...trustEn, ...patientNameEn };
+const bn = { ...bnBase, ...evidenceBn, ...listBn, ...accountBn, ...evalBn, ...insightsBn, ...trustBn, ...patientNameBn, ...v2Bn };
+const en = { ...enBase, ...evidenceEn, ...listEn, ...accountEn, ...evalEn, ...insightsEn, ...trustEn, ...patientNameEn, ...v2En };
 
 export type Lang = "bn" | "en";
 export type MessageKey = keyof typeof bn;

@@ -13,6 +13,9 @@ import { formatWhen, paragraphs } from "../lib/format";
  *
  * Plain language only: medicine NAMES (no strengths, no doses), the highest concern level, a short written summary.
  * It never says a medicine is safe, and it always tells the reader to talk to the doctor before changing anything.
+ *
+ * #9: the level and the written text now come from the real server fields (alert.level, alert.message_bn/en), and the
+ * server's fixed "talk to your doctor" sentence (talk_to_doctor_bn/en) is shown in the language of the summary.
  */
 export default function FamilyPatient() {
   const { t, lang } = useI18n();
@@ -68,6 +71,13 @@ export default function FamilyPatient() {
   const shown: Lang | null = available.includes(preferred) ? preferred : available[0] ?? null;
   const body = shown ? (shown === "bn" ? summary.text_bn : summary.text_en) : "";
   const updated = formatWhen(summary.updated_at, lang);
+
+  // "Talk to your doctor": the language of the summary being read; the other language only if that one is missing.
+  const talkLang: Lang = shown ?? lang;
+  const otherLang: Lang = talkLang === "bn" ? "en" : "bn";
+  const talkOf = (l: Lang) => (l === "bn" ? summary.talk_bn : summary.talk_en);
+  const talkShownLang: Lang | null = talkOf(talkLang) ? talkLang : talkOf(otherLang) ? otherLang : null;
+  const talk = talkShownLang ? talkOf(talkShownLang) : "";
 
   return (
     <section>
@@ -134,6 +144,7 @@ export default function FamilyPatient() {
       </div>
 
       <div className="pcard-notes" role="note">
+        {talk && talkShownLang && <p lang={talkShownLang}>{talk}</p>}
         <p>{t("pcard.noDose")}</p>
       </div>
 

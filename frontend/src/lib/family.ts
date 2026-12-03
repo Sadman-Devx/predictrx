@@ -3,6 +3,27 @@ import type { FamilyPatient, FamilySummary, Severity } from "./types";
 
 const SEVERITIES: readonly string[] = ["major", "moderate", "minor", "unknown"];
 
+/**
+ * #9 (additive): richer shapes that EXTEND the existing FamilyPatient / FamilySummary in lib/types.ts.
+ * Nothing in types.ts is renamed or removed, so anything built on the old shape still compiles.
+ */
+export interface FamilyPatientItem extends FamilyPatient {
+  /** null = the server did not say. */
+  has_analysis: boolean | null;
+  /** Highest severity of the latest completed analysis; null = no analysis has been shared yet. */
+  severity: Severity | null;
+  needs_review: boolean;
+  updated_at: string | null;
+}
+
+export interface FamilySummaryView extends FamilySummary {
+  has_analysis: boolean | null;
+  needs_review: boolean;
+  /** Fixed "talk to your doctor" sentence from the server. "" when the server did not send that language. */
+  talk_bn: string;
+  talk_en: string;
+}
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
@@ -16,6 +37,17 @@ function positiveInt(value: unknown): number | null {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
+/** A severity the UI knows, else null. An unknown value is shown as "no level", never as a made-up one. */
+function severityOf(value: unknown): Severity | null {
+  const s = str(value);
+  return SEVERITIES.includes(s) ? (s as Severity) : null;
+}
+
+/** true / false only when the server really sent a boolean; otherwise null (not assumed). */
+function flag(value: unknown): boolean | null {
+  return typeof value === "boolean" ? value : null;
+}
+
 /** Names only. Strength and frequency are left out on purpose: the family view never carries dosing (design.md §1.6). */
 function medicineNames(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
@@ -27,50 +59,69 @@ function medicineNames(value: unknown): string[] {
   return out;
 }
 
-/** Accepts a plain array or a paginated `{ results }`. Rows without a usable patient id are dropped. */
-export function parseFamilyList(body: unknown): FamilyPatient[] {
+/**
+ * GET /api/family/patients/ — `{ count, next, previous, results: [...] }`; a plain array is accepted too.
+ * Each row (FamilyPatientItemSerializer): patient_id, patient_code, relationship, has_analysis, highest_severity,
+ * needs_review, last_updated, consent. Rows without a usable patient id are dropped.
+ */
+export function parseFamilyList(body: unknown): FamilyPatientItem[] {
   const list: unknown = isObject(body) ? body.results : body;
   if (!Array.isArray(list)) return [];
-  const out: FamilyPatient[] = [];
+  const out: FamilyPatientItem[] = [];
   for (const item of list) {
     if (!isObject(item)) continue;
     const id = positiveInt(item.patient_id) ?? positiveInt(item.id);
     if (id === null) continue;
-    out.push({ id, patient_code: str(item.patient_code), relationship: str(item.relationship) });
+    out.push({
+      id,
+      patient_code: str(item.patient_code),
+      relationship: str(item.relationship),
+      has_analysis: flag(item.has_analysis),
+      severity: severityOf(item.highest_severity) ?? severityOf(item.severity),
+      needs_review: item.needs_review === true,
+      updated_at: str(item.last_updated) || str(item.updated_at) || null,
+    });
   }
   return out;
 }
 
 /**
- * GET /api/family/patients/{id}/summary/ — the read-only latest summary (backend-design.md §3, Family).
- * Field names are read loosely so a small rename on the server does not blank the page; a value that is not the
- * expected type is dropped, and an unknown severity is shown as "no level" (never as a made-up one).
+ * GET /api/family/patients/{id}/summary/ — the read-only latest summary (FamilySummarySerializer).
+ * Real fields: alert { level, needs_review, message_bn, message_en }, talk_to_doctor_bn/en, medicines (strings),
+ * last_updated, consent { granted_by }, disclaimer_version, has_analysis.
+ * The old field names are kept as fallbacks, so a small rename on the server does not blank the page. A value that is
+ * not the expected type is dropped; an unknown severity is shown as "no level".
  */
-export function parseFamilySummary(body: unknown, fallbackId: number): FamilySummary | null {
+export function parseFamilySummary(body: unknown, fallbackId: number): FamilySummaryView | null {
   if (!isObject(body)) return null;
   const consent = isObject(body.consent) ? body.consent : {};
-  const severity = str(body.highest_severity) || str(body.severity);
+  const alert = isObject(body.alert) ? body.alert : {};
+  const disclaimer = isObject(body.disclaimer) ? body.disclaimer : {};
 
   return {
     patient_id: positiveInt(body.patient_id) ?? fallbackId,
     patient_code: str(body.patient_code),
     relationship: str(body.relationship),
-    severity: SEVERITIES.includes(severity) ? (severity as Severity) : null,
-    text_bn: str(body.summary_bn) || str(body.patient_card_bn),
-    text_en: str(body.summary_en) || str(body.patient_card_en),
+    severity: severityOf(alert.level) ?? severityOf(body.highest_severity) ?? severityOf(body.severity),
+    text_bn: str(alert.message_bn) || str(body.summary_bn) || str(body.patient_card_bn),
+    text_en: str(alert.message_en) || str(body.summary_en) || str(body.patient_card_en),
     medicines: medicineNames(body.medicines),
     updated_at: str(body.updated_at) || str(body.last_updated) || str(body.finished_at) || null,
     consent_granted_by: str(body.consent_granted_by) || str(consent.granted_by),
-    disclaimer_version: str(body.disclaimer_version),
+    disclaimer_version: str(body.disclaimer_version) || str(disclaimer.version),
+    has_analysis: flag(body.has_analysis),
+    needs_review: alert.needs_review === true,
+    talk_bn: str(body.talk_to_doctor_bn),
+    talk_en: str(body.talk_to_doctor_en),
   };
 }
 
 /** GET /api/family/patients/ — patients linked to the signed-in family user with an active consent. */
-export async function listFamilyPatients(signal?: AbortSignal): Promise<FamilyPatient[]> {
+export async function listFamilyPatients(signal?: AbortSignal): Promise<FamilyPatientItem[]> {
   return parseFamilyList(await api<unknown>("/family/patients/", { signal }));
 }
 
 /** Every successful read is written to the AuditLog by the server. */
-export async function getFamilySummary(patientId: number, signal?: AbortSignal): Promise<FamilySummary | null> {
+export async function getFamilySummary(patientId: number, signal?: AbortSignal): Promise<FamilySummaryView | null> {
   return parseFamilySummary(await api<unknown>(`/family/patients/${patientId}/summary/`, { signal }), patientId);
 }

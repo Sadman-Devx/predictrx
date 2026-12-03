@@ -61,10 +61,17 @@ export interface ScanDetail {
   disclaimer_version: string;
 }
 
+/**
+ * What the photo shows. SEAM (roadmap section 5): `mode` = "prescription" | "strip" is the default guess; the backend scan view
+ * and the strip prompt are built in task #4 and matched on merge day.
+ */
+export type ScanMode = "prescription" | "strip";
+
 /** POST /api/prescriptions/scan/ (multipart). The server decides the file type from the bytes and the patient from the signed-in user. */
-export function uploadScan(patientId: number, image: File): Promise<ScanUploadResponse> {
+export function uploadScan(patientId: number, image: File, mode: ScanMode = "prescription"): Promise<ScanUploadResponse> {
   const form = new FormData();
   form.append("patient_id", String(patientId));
+  form.append("mode", mode);
   form.append("image", image);
   return api<ScanUploadResponse>("/prescriptions/scan/", { method: "POST", body: form });
 }

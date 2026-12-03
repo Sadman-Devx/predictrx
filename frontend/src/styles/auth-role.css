@@ -1,0 +1,17 @@
+/* Sign-in / register screen additions (tasks #11, #13). Uses the colour variables already defined in auth.css. */
+
+/* Role selector: same look as the text inputs next to it. */
+.auth-select select {
+  width: 100%; height: 46px; border: 1px solid transparent; border-radius: 10px;
+  background: var(--auth-input); color: var(--auth-text);
+  font: 400 13px/1 var(--auth-font); padding: 0 16px;
+  cursor: pointer;
+}
+.auth-select select:focus-visible { outline: none; border-color: var(--auth-btn); box-shadow: 0 0 0 3px rgba(15, 102, 111, 0.18); }
+
+.auth-role-hint { margin: -4px 0 14px; font: 400 12px/1.5 var(--auth-font); color: var(--auth-text); }
+
+/* "This email is already registered": a message with two ways forward. */
+.auth-msg p { margin: 0; }
+.auth-msg-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
+.auth-msg-actions .auth-forgot { align-self: auto; margin: 0; color: inherit; text-decoration: underline; min-height: 32px; }

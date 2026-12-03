@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ConsentPanel } from "../components/patient/ConsentPanel";
+import { FamilyLinksPanel } from "../components/patient/FamilyLinksPanel";
 import { MedicationForm } from "../components/patient/MedicationForm";
 import { PatientSafetyHistory } from "../components/patient/PatientSafetyHistory";
 import { Icon } from "../components/ui/Icon";
@@ -97,6 +98,8 @@ export default function PatientDetail() {
       />
 
       <ConsentPanel patient={patient} onChanged={refreshPatient} />
+
+      <FamilyLinksPanel patient={patient} />
 
       <PatientSafetyHistory patientId={patient.id} />
 
