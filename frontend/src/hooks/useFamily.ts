@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiRequestError } from "../lib/api";
-import { getFamilySummary, listFamilyPatients } from "../lib/family";
-import type { FamilyPatient, FamilySummary } from "../lib/types";
+import { getFamilySummary, listFamilyPatients, type FamilyPatientItem, type FamilySummaryView } from "../lib/family";
 
 /**
  *  loading — request in flight
@@ -13,7 +12,7 @@ export type FamilyLoadState = "loading" | "ready" | "gone" | "error";
 
 /** The patients shared with the signed-in family user. */
 export function useFamilyList() {
-  const [patients, setPatients] = useState<FamilyPatient[]>([]);
+  const [patients, setPatients] = useState<FamilyPatientItem[]>([]);
   const [state, setState] = useState<FamilyLoadState>("loading");
   const [attempt, setAttempt] = useState(0);
 
@@ -45,7 +44,7 @@ export function useFamilyList() {
 
 /** The read-only summary of one shared patient. */
 export function useFamilySummary(patientId: number) {
-  const [summary, setSummary] = useState<FamilySummary | null>(null);
+  const [summary, setSummary] = useState<FamilySummaryView | null>(null);
   const [state, setState] = useState<FamilyLoadState>("loading");
   const [attempt, setAttempt] = useState(0);
 

@@ -16,6 +16,7 @@ import NotFound from "./pages/NotFound";
 import PatientDetail from "./pages/PatientDetail";
 import Patients from "./pages/Patients";
 import Profile from "./pages/Profile";
+import QuickCheck from "./pages/QuickCheck";
 import ReviewQueue from "./pages/ReviewQueue";
 import ResetPassword from "./pages/ResetPassword";
 import Scan from "./pages/Scan";
@@ -56,6 +57,8 @@ export default function App() {
             <Route path="medications" element={<MedicationEntry />} />
             {/* Day 8: photo upload. The draft list it reads is checked on /review; manual entry stays one click away. */}
             <Route path="scan" element={<Scan />} />
+            {/* Task #3: pharmacy quick check. No patient needed; reads the existing resolver and interaction lookup. */}
+            <Route path="quick-check" element={<QuickCheck />} />
             <Route path="review" element={<ReviewConfirm />} />
             {/* Day 6/7: one run opens at /analysis/:runId; /analysis lists the clinician's past runs (GET /api/analysis/runs/). */}
             <Route path="analysis" element={<AnalysisList />} />

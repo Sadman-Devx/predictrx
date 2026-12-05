@@ -26,6 +26,8 @@ export function ResolveBadge({ result }: { result: ResolveResult }) {
   }
 
   const basis: Record<string, MessageKey> = { exact: "med.basis.exact", generic: "med.basis.generic", fuzzy: "med.basis.fuzzy" };
+  // Task #2: a reviewer is named only for a VERIFIED mapping and only when the server sent a name.
+  const reviewer = result.status === "resolved" && result.verified ? (result.reviewed_by ?? "").trim() : "";
 
   return (
     <span className="resolve">
@@ -46,6 +48,7 @@ export function ResolveBadge({ result }: { result: ResolveResult }) {
           )}
         </>
       )}
+      {reviewer && <span className="resolve-basis small muted">{t("med.reviewedBy", { who: reviewer })}</span>}
     </span>
   );
 }

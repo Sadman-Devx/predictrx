@@ -14,6 +14,10 @@ Settings / env (all optional except the model names you actually use):
     LOCAL_LLM_TIMEOUT / CLOUD_LLM_TIMEOUT   seconds (defaults 120 / 60)
     LLM_FALLBACK_TO_LOCAL                   true (default) | false
     SCAN_VISION_LOCAL                       true -> prescription images go to the LOCAL vision model only (never the cloud)
+    LLM_PRICING_JSON                        optional {"<model>": {"input": usd_per_1M, "output": usd_per_1M}} for cost tracking
+
+Usage tracking (ai/llm/usage.py): every provider call reports its token counts to the open `usage_scope()`, if any.
+It changes no return value and no signature, and it is a no-op when nobody is collecting.
 """
 import base64
 import logging
@@ -23,12 +27,33 @@ from django.conf import settings
 
 from ..config import setting
 from ..guardrails.pii import redact
+from .usage import record as _record_usage
 
 logger = logging.getLogger(__name__)
 
 
 class LLMNotConfigured(RuntimeError):
     pass
+
+
+def _anthropic_usage(msg) -> tuple:
+    usage = getattr(msg, "usage", None)
+    return getattr(usage, "input_tokens", None), getattr(usage, "output_tokens", None)
+
+
+def _ollama_usage(data) -> tuple:
+    data = data if isinstance(data, dict) else {}
+    return data.get("prompt_eval_count"), data.get("eval_count")
+
+
+def _gemini_usage(payload) -> tuple:
+    meta = (payload or {}).get("usageMetadata") if isinstance(payload, dict) else None
+    meta = meta if isinstance(meta, dict) else {}
+    out = meta.get("candidatesTokenCount")
+    thoughts = meta.get("thoughtsTokenCount")  # billed as output by Gemini
+    if isinstance(thoughts, (int, float)) and not isinstance(thoughts, bool):
+        out = (out if isinstance(out, (int, float)) and not isinstance(out, bool) else 0) + thoughts
+    return meta.get("promptTokenCount"), out
 
 
 def is_cloud_configured() -> bool:
@@ -62,6 +87,7 @@ def cloud_complete(prompt: str, *, system: str = "", max_tokens: int = 1000) -> 
         system=safe_system.text,
         messages=[{"role": "user", "content": safe_prompt.text}],
     )
+    _record_usage("cloud", settings.CLOUD_LLM_MODEL, *_anthropic_usage(msg))
     return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
 
 
@@ -81,7 +107,9 @@ def local_complete(prompt: str, *, system: str = "", max_tokens: int | None = No
         timeout=float(setting("LOCAL_LLM_TIMEOUT", 120.0)),
     )
     r.raise_for_status()
-    return r.json().get("response", "")
+    data = r.json()
+    _record_usage("local", settings.LOCAL_LLM_MODEL, *_ollama_usage(data))
+    return data.get("response", "")
 
 
 class VisionReply(NamedTuple):
@@ -107,6 +135,7 @@ def _cloud_vision(prompt: str, image: bytes, media_type: str, system: str, max_t
             ],
         }],
     )
+    _record_usage("cloud", settings.CLOUD_LLM_MODEL, *_anthropic_usage(msg))
     return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
 
 
@@ -123,7 +152,10 @@ def _local_vision(prompt: str, image: bytes, system: str, max_tokens: int) -> st
         timeout=float(setting("LOCAL_LLM_TIMEOUT", 120.0)),
     )
     r.raise_for_status()
-    return r.json().get("response", "")
+    data = r.json()
+    _record_usage("local", settings.LOCAL_LLM_MODEL, *_ollama_usage(data))
+    return data.get("response", "")
+
 
 def _gemini_vision(prompt: str, image: bytes, media_type: str, system: str, max_tokens: int) -> tuple[str, str]:
     """Return generated text and the Gemini model that served the request."""
@@ -181,7 +213,9 @@ def _gemini_vision(prompt: str, image: bytes, media_type: str, system: str, max_
                 continue
 
             response.raise_for_status()
-            parts = (response.json().get("candidates") or [{}])[0].get("content", {}).get("parts", [])
+            payload = response.json()
+            _record_usage("cloud", active_model, *_gemini_usage(payload))
+            parts = (payload.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
             return "".join(part.get("text", "") for part in parts), active_model
 
     raise LLMNotConfigured("Gemini request ended without a response")
@@ -202,7 +236,7 @@ def vision_complete(prompt: str, *, image: bytes, media_type: str, system: str =
     if setting("GEMINI_API_KEY", "") and setting("GEMINI_MODEL", ""):
         text, model = _gemini_vision(prompt, image, media_type, system, max_tokens)
         return VisionReply(text, "cloud", model)
-    
+
     if is_cloud_configured():
         return VisionReply(_cloud_vision(prompt, image, media_type, system, max_tokens), "cloud", settings.CLOUD_LLM_MODEL)
     if setting("LLM_FALLBACK_TO_LOCAL", True) and is_local_configured():

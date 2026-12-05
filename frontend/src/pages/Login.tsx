@@ -8,10 +8,22 @@ import { api, ApiRequestError, loginWithGoogle } from "../lib/api";
 import { collectReasons } from "../lib/errors";
 import { loadGoogleIdentityClient } from "../lib/googleIdentity";
 import "../styles/auth.css";
+import "../styles/auth-role.css";
 
 type View = "login" | "register";
 type Anim = "to-login" | "to-register" | null;
 type Notice = { kind: "ok" | "info"; key: MessageKey } | null;
+
+/**
+ * Task #11. SEAM (roadmap section 5): `role` = "doctor" | "pharmacist" | "family" is the default guess for the register request.
+ * Until the backend accepts "family" (task #11, backend side) it answers a family choice with a validation error.
+ */
+type RegRole = "doctor" | "pharmacist" | "family";
+const REG_ROLES: { value: RegRole; key: MessageKey }[] = [
+  { value: "doctor", key: "auth.role.doctor" },
+  { value: "pharmacist", key: "auth.role.pharmacist" },
+  { value: "family", key: "auth.role.family" },
+];
 
 const ANIM_MS = 1100; // keep in sync with --auth-dur in styles/auth.css
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() ?? "";
@@ -38,6 +50,24 @@ function registerErrorText(err: unknown, t: T): string {
     if (reasons.length) return reasons.join(" ");
   }
   return t("auth.registerFailed");
+}
+
+/**
+ * Task #13. Is this registration error "this email is already used"?
+ *  - the machine code `email_taken` (the roadmap default; used when the server puts it at the top of the error), or
+ *  - today's answer: a 400 whose `email` reasons say the account already exists.
+ * The check never says which ROLE the existing account has.
+ */
+function isDuplicateEmail(err: unknown): boolean {
+  if (!(err instanceof ApiRequestError) || err.status !== 400) return false;
+  const error = err.body?.error;
+  if (error?.code === "email_taken") return true;
+  const details = error?.details;
+  if (details && typeof details === "object" && !Array.isArray(details)) {
+    const reasons = (details as Record<string, unknown>).email;
+    return Array.isArray(reasons) && reasons.some((r) => typeof r === "string" && /already exists|email_taken/i.test(r));
+  }
+  return false;
 }
 
 function googleErrorKey(err: unknown): MessageKey {
@@ -98,6 +128,8 @@ export default function Login() {
   const [regPw2, setRegPw2] = useState("");
   const [showRegPw, setShowRegPw] = useState(false);
   const [regError, setRegError] = useState<string | null>(null);
+  const [regRole, setRegRole] = useState<RegRole>("doctor");
+  const [regDuplicate, setRegDuplicate] = useState(false);
   const [regBusy, setRegBusy] = useState(false);
 
   const [notice, setNotice] = useState<Notice>(null);
@@ -116,7 +148,8 @@ export default function Login() {
     setSocialError(null);
     setNotice(null);
     try {
-      const me = await loginWithGoogle(idToken, lang);
+      // The role is sent only from the register side: signing in must not try to change an account.
+      const me = await loginWithGoogle(idToken, lang, view === "register" ? regRole : undefined);
       updateUser(me);
       navigate(from, { replace: true });
     } catch (err) {
@@ -124,7 +157,7 @@ export default function Login() {
     } finally {
       googleLoginInFlight.current = false;
     }
-  }, [from, lang, navigate, updateUser]);
+  }, [from, lang, navigate, updateUser, view, regRole]);
   const googleCredentialHandler = useRef(handleGoogleCredential);
   googleCredentialHandler.current = handleGoogleCredential;
 
@@ -187,6 +220,7 @@ export default function Login() {
     if (anim || next === view) return; // ignore clicks while the panel is travelling
     setError(null);
     setRegError(null);
+    setRegDuplicate(false);
     setNotice(null);
     setSocialError(null);
     if (prefersReducedMotion()) {
@@ -238,6 +272,7 @@ export default function Login() {
     e.preventDefault();
     if (regBusy) return;
     setRegError(null);
+    setRegDuplicate(false);
     if (regPw !== regPw2) {
       setRegError(t("auth.mismatch"));
       return;
@@ -252,6 +287,7 @@ export default function Login() {
           password: regPw,
           display_name: regName.trim(),
           preferred_language: lang,
+          role: regRole,
         }),
       });
       const registeredEmail = regEmail.trim();
@@ -266,7 +302,12 @@ export default function Login() {
         state: { emailSent: registration.verification_email_sent },
       });
     } catch (err) {
-      setRegError(registerErrorText(err, t));
+      if (isDuplicateEmail(err)) {
+        setRegDuplicate(true);
+        setRegError(null);
+      } else {
+        setRegError(registerErrorText(err, t));
+      }
       setRegPw("");
       setRegPw2("");
       setRegBusy(false);
@@ -278,6 +319,12 @@ export default function Login() {
     setSocialError(googleSetup === "unconfigured" ? "auth.googleNotConfigured" : "auth.googleScriptFailed");
   };
   const forgot = () => navigate("/reset-password");
+
+  /** Task #13: from the "already registered" message to the sign-in side, with the email already filled in. */
+  function signInInstead() {
+    setEmail(regEmail.trim());
+    switchTo("login");
+  }
 
   const noticeEl = notice && (
     <p className={`auth-msg ${notice.kind}`} role="status">{t(notice.key)}</p>
@@ -320,12 +367,20 @@ export default function Login() {
               </div>
               <div className="auth-input">
                 <input
-                  type="email" value={regEmail} onChange={(e) => setRegEmail(e.target.value)}
+                  type="email" value={regEmail} onChange={(e) => { setRegEmail(e.target.value); setRegDuplicate(false); }}
                   placeholder={t("login.email")} aria-label={t("login.email")}
                   autoComplete="email" inputMode="email" required
                 />
                 <MailIcon />
               </div>
+              <div className="auth-input auth-select">
+                <select value={regRole} onChange={(e) => setRegRole(e.target.value as RegRole)} aria-label={t("auth.role.label")}>
+                  {REG_ROLES.map((r) => (
+                    <option key={r.value} value={r.value}>{t(r.key)}</option>
+                  ))}
+                </select>
+              </div>
+              {regRole === "family" && <p className="auth-role-hint">{t("auth.role.familyHint")}</p>}
               <div className="auth-input has-eye">
                 <input
                   type={showRegPw ? "text" : "password"} value={regPw} onChange={(e) => setRegPw(e.target.value)}
@@ -345,6 +400,15 @@ export default function Login() {
               </div>
 
               {regError && <p className="auth-msg err" role="alert">{regError}</p>}
+              {regDuplicate && (
+                <div className="auth-msg err" role="alert">
+                  <p>{t("auth.duplicate.text")}</p>
+                  <div className="auth-msg-actions">
+                    <button type="button" className="auth-forgot" onClick={signInInstead}>{t("auth.duplicate.signin")}</button>
+                    <button type="button" className="auth-forgot" onClick={forgot}>{t("auth.forgot")}</button>
+                  </div>
+                </div>
+              )}
               {socialError && <p className="auth-msg err" role="alert">{t(socialError)}</p>}
               {view === "register" && noticeEl}
 

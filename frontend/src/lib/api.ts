@@ -133,10 +133,14 @@ export async function login(email: string, password: string): Promise<User> {
   return api<User>("/auth/me/");
 }
 
-export async function loginWithGoogle(idToken: string, preferredLanguage: string): Promise<User> {
+/**
+ * `role` is sent only when given (the register side of the sign-in screen). SEAM (roadmap section 5): the field name `role`
+ * is the default guess; the backend side is built in task #11 and matched on merge day.
+ */
+export async function loginWithGoogle(idToken: string, preferredLanguage: string, role?: string): Promise<User> {
   const data = await api<{ access: string }>("/auth/social/google/", {
     method: "POST",
-    body: JSON.stringify({ id_token: idToken, preferred_language: preferredLanguage }),
+    body: JSON.stringify({ id_token: idToken, preferred_language: preferredLanguage, ...(role ? { role } : {}) }),
     skipRefresh: true,
   });
   setTokens(data.access);

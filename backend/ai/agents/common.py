@@ -2,18 +2,29 @@ import re
 import time
 from contextlib import contextmanager
 
+from ..llm.usage import usage_scope
+
 
 @contextmanager
 def traced(trace: list, agent_name: str, step_order: int, input_summary: str = ""):
-    """Append one AgentTrace-shaped dict to `trace` (the graph persists it to AgentTrace rows)."""
+    """Append one AgentTrace-shaped dict to `trace` (the graph persists it to AgentTrace rows).
+
+    Roadmap #5: every LLM call an agent makes inside this block is counted. If there was at least one, ONE extra
+    entry `{"tool": "llm_usage", ...}` is appended to `tool_calls` (an existing JSON list: no migration). An agent
+    that makes no LLM call gets no entry, so `tool_calls` stays exactly as before for the deterministic agents.
+    """
     entry = {"agent_name": agent_name, "step_order": step_order, "input_summary": input_summary,
              "output_summary": "", "tool_calls": [], "latency_ms": 0}
     t0 = time.perf_counter()
-    try:
-        yield entry
-    finally:
-        entry["latency_ms"] = int((time.perf_counter() - t0) * 1000)
-        trace.append(entry)
+    with usage_scope() as usage:
+        try:
+            yield entry
+        finally:
+            entry["latency_ms"] = int((time.perf_counter() - t0) * 1000)
+            summary = usage.summary()
+            if summary is not None:
+                entry["tool_calls"].append(summary)
+            trace.append(entry)
 
 
 # A strength written on its own ("500", "500 mg", "0.5 g") but NOT a number glued to a name ("Vitamin B12").

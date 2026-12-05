@@ -1,0 +1,17 @@
+/* Trust Center: evaluation summary (task #1) and model-card link (task #8). Tokens only. */
+
+.trust-eval-block { display: grid; gap: var(--space-2); margin-top: var(--space-4); }
+.trust-eval-block h3,
+.trust-eval-block h4,
+.trust-eval-block p { margin: 0; }
+.trust-eval-block h3 { font-size: var(--fs-body); }
+.trust-eval-block h4 { font-size: var(--fs-small); color: var(--ink-muted); margin-top: var(--space-2); }
+
+.trust-mock {
+  display: inline-block; margin: var(--space-3) 0 0; padding: var(--space-1) var(--space-3);
+  border: 1px dashed var(--sev-major); border-radius: var(--radius-pill);
+  color: var(--sev-major); font-weight: 700;
+}
+
+.trust-modelcard p { margin: 0 0 var(--space-3); }
+.trust-modelcard a { display: inline-flex; align-items: center; min-height: var(--tap); }
