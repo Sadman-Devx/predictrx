@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
+import { EvalSummary } from "../components/trust/EvalSummary";
 import { PageHeader } from "../components/ui/PageHeader";
 import { useI18n, type MessageKey } from "../i18n";
 import { loadKnowledgeCounts, type KnowledgeCounts } from "../lib/trust";
 import "../styles/trust.css";
+
+/** Task #8. Where the model card lives is set at build time (VITE_MODEL_CARD_URL): no address is guessed, and with no value the link is not shown. */
+const MODEL_CARD_URL: string = import.meta.env.VITE_MODEL_CARD_URL?.trim() ?? "";
+const MODEL_CARD_OK = /^https?:\/\//i.test(MODEL_CARD_URL);
 
 // Every line below is a statement that can be checked against the code or the docs (rule.md: no claim without a basis).
 // Planned items are labelled "planned, not built". Nothing here quotes an accuracy figure.
@@ -94,6 +99,8 @@ export default function TrustCenter() {
         <p className="muted small">{t("trust.counts.note")}</p>
       </section>
 
+      <EvalSummary />
+
       <section className="card" aria-labelledby="trust-limits">
         <h2 id="trust-limits">{t("trust.limit.title")}</h2>
         <List items={LIMITS} />
@@ -121,6 +128,14 @@ export default function TrustCenter() {
           </li>
         </ul>
       </section>
+
+      {MODEL_CARD_OK && (
+        <section className="card trust-modelcard" aria-labelledby="trust-modelcard">
+          <h2 id="trust-modelcard">{t("trust.modelcard.title")}</h2>
+          <p>{t("trust.modelcard.text")}</p>
+          <a href={MODEL_CARD_URL} target="_blank" rel="noreferrer noopener">{t("trust.modelcard.link")}</a>
+        </section>
+      )}
 
       <section className="card" aria-labelledby="trust-pending">
         <h2 id="trust-pending">{t("trust.pending.title")}</h2>

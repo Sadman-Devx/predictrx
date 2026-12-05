@@ -7,7 +7,7 @@ import { useScan, type ScanIssue } from "../hooks/useScan";
 import { useI18n, type MessageKey } from "../i18n";
 import { ApiRequestError } from "../lib/api";
 import { listPatientOptions } from "../lib/clinical";
-import { draftsToRows, uploadScan, type ScanStatus } from "../lib/scan";
+import { draftsToRows, uploadScan, type ScanMode, type ScanStatus } from "../lib/scan";
 import type { Patient } from "../lib/types";
 import type { ReviewNavState } from "../review";
 
@@ -151,6 +151,9 @@ export default function Scan() {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
+  // ---- what the photo shows (task #4). Both modes end on Review & Confirm: a person checks every row. ----
+  const [mode, setMode] = useState<ScanMode>("prescription");
+
   // ---- upload + watch ----
   const [formError, setFormError] = useState<FormError | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -188,7 +191,7 @@ export default function Scan() {
     setUploading(true);
     setFormError(null);
     try {
-      const res = await uploadScan(patientId, file);
+      const res = await uploadScan(patientId, file, mode);
       setReplay(res.idempotent_replay);
       setScanId(res.scan_id);
     } catch (err) {
@@ -371,6 +374,25 @@ export default function Scan() {
 
         <div className="card">
           <h2>{t("scan.photo.title")}</h2>
+
+          <div className="chips scan-mode" role="group" aria-label={t("scan.mode.label")}>
+            {(["prescription", "strip"] as ScanMode[]).map((m) => (
+              <button
+                key={m}
+                type="button"
+                className="chip"
+                aria-pressed={mode === m}
+                disabled={uploading}
+                onClick={() => {
+                  setMode(m);
+                  setFormError(null);
+                }}
+              >
+                {t(m === "strip" ? "scan.mode.strip" : "scan.mode.prescription")}
+              </button>
+            ))}
+          </div>
+          <p className="muted small">{t(mode === "strip" ? "scan.mode.strip.hint" : "scan.mode.prescription.hint")}</p>
 
           {/* Both inputs are hidden and driven by real buttons, so keyboard and screen-reader users get normal controls. */}
           <input ref={pickRef} type="file" accept={ALLOWED_TYPES.join(",")} hidden onChange={onInput} />

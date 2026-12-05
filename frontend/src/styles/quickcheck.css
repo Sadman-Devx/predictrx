@@ -1,0 +1,27 @@
+/* ===== pharmacy quick check (task #3). Tokens only. Severity = colour + shape + text (SeverityBadge). ===== */
+
+.qc-page .card { margin-top: var(--space-4); }
+.qc-note { border-left: 4px solid var(--primary); }
+.qc-note p { margin: 0; }
+
+.qc-fuzzy { display: grid; gap: var(--space-2); justify-items: start; padding: var(--space-3); border: 1px dashed var(--sev-moderate); border-radius: var(--radius-inner); background: var(--sev-moderate-soft); }
+.qc-fuzzy p { margin: 0; color: var(--sev-moderate-text); font-weight: 600; }
+
+.qc-result { display: grid; gap: var(--space-3); }
+.qc-result > h2,
+.qc-result > h3,
+.qc-result > p { margin: 0; }
+.qc-result h3 { font-size: var(--fs-body); margin: 0; }
+
+.qc-pairs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.qc-pair { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--border-soft); border-radius: var(--radius-inner); background: var(--surface); }
+.qc-pair p { margin: 0; overflow-wrap: anywhere; }
+.qc-pair-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.qc-pair-head strong { overflow-wrap: anywhere; }
+
+.qc-excluded { display: grid; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px dashed var(--border-strong); }
+.qc-excluded p { margin: 0; }
+
+@media (max-width: 640px) {
+  .qc-pair-head { flex-direction: column; align-items: flex-start; }
+}
