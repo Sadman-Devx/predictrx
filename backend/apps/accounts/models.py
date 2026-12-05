@@ -1,6 +1,8 @@
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 
+from .email_canonical import canonical_email
+
 
 class UserManager(BaseUserManager):
     use_in_migrations = True
@@ -32,6 +34,9 @@ class User(AbstractUser):
 
     username = None
     email = models.EmailField(unique=True)
+    # Canonical form of `email` (see email_canonical.py). Unique, so the same mailbox can never be two accounts,
+    # whatever the case, Gmail dots, "+tag" or googlemail.com spelling. Always derived in save(): never set by hand.
+    email_canonical = models.CharField(max_length=254, unique=True, editable=False)
     role = models.CharField(max_length=12, choices=ROLES, default="doctor")
     display_name = models.CharField(max_length=150, blank=True)
     preferred_language = models.CharField(max_length=5, default="bn")
@@ -44,6 +49,13 @@ class User(AbstractUser):
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS: list[str] = []
     objects = UserManager()
+
+    def save(self, *args, **kwargs):
+        self.email_canonical = canonical_email(self.email)
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None and "email" in update_fields:
+            kwargs["update_fields"] = {*update_fields, "email_canonical"}
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.email
