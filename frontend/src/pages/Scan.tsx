@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+﻿import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import "../styles/scan.css";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -73,9 +73,10 @@ function checkFile(file: File): FormError | null {
 }
 
 function errorCode(err: ApiRequestError): string | undefined {
-  const top = err.body?.error?.code;
+  const body: any = err.body as any;
+  const top = body?.error?.code;
   if (typeof top === "string") return top;
-  return (err.body?.error?.details as { code?: string } | undefined)?.code;
+  return (body?.error?.details as { code?: string } | undefined)?.code;
 }
 
 function uploadErrorFor(err: unknown): FormError {
@@ -94,7 +95,7 @@ function uploadErrorFor(err: unknown): FormError {
 }
 
 /**
- * Day 8: upload a prescription photo → the server reads it in the background → the draft list is opened on Review & Confirm.
+ * Day 8: upload a prescription photo â†’ the server reads it in the background â†’ the draft list is opened on Review & Confirm.
  *
  * Human in the loop (rule.md): what the model read is only ever a DRAFT. This screen never confirms, resolves or analyses
  * anything; it hands the draft rows to the Review screen, where every row is checked by a person.
@@ -209,28 +210,21 @@ export default function Scan() {
     setFormError(null);
   }
 
-  // Once the draft list exists: re-check every row with the resolver, then open Review & Confirm with the rows.
+  // Once the draft list exists, open Review & Confirm with draft rows (human confirms before analysis).
   useEffect(() => {
     if (!scan || scan.status !== "extracted") return;
-    const drafts = scan.drafts;
-    if (!drafts || drafts.length === 0) {
+    if (!scan.drafts || scan.drafts.length === 0) {
       setRowsFailed(true);
       return;
     }
-    let cancelled = false;
-    void draftsToRows(drafts).then((rows) => {
-      if (cancelled) return;
-      const state: ReviewNavState = {
-        rows,
-        patientId: scan.patient_id,
-        scanId: scan.scan_id,
-        legibility: scan.legibility ?? "unknown",
-      };
-      navigate("/review", { state });
-    });
-    return () => {
-      cancelled = true;
+    const rows = draftsToRows(scan.drafts);
+    const state: ReviewNavState = {
+      rows,
+      patientId: scan.patient_id,
+      scanId: scan.scan_id,
+      legibility: scan.legibility ?? "unknown",
     };
+    navigate("/review", { state, replace: true });
   }, [scan, navigate]);
 
   // ---------------------------------------------------------------------------------------------------------
@@ -401,7 +395,7 @@ export default function Scan() {
           {file && previewUrl ? (
             <div className="scan-preview">
               <img src={previewUrl} alt={t("scan.preview.alt")} />
-              <p className="small muted">{file.name} · {sizeLabel}</p>
+              <p className="small muted">{file.name} Â· {sizeLabel}</p>
             </div>
           ) : (
             <div
@@ -448,3 +442,6 @@ export default function Scan() {
     </section>
   );
 }
+
+
+

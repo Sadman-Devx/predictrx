@@ -1,4 +1,4 @@
-import type { MessageKey } from "../i18n";
+﻿import type { MessageKey } from "../i18n";
 import { api, ApiRequestError } from "./api";
 
 /**
@@ -96,9 +96,10 @@ export async function unlinkFamilyMember(patientId: number, linkId: number): Pro
 
 /** The machine code of an API error: the top-level code, or the one inside `details` (same rule as the scan screen). */
 function codeOf(err: ApiRequestError): string | undefined {
-  const top = err.body?.error?.code;
+  const body: any = err.body as any;
+  const top = body?.error?.code;
   if (typeof top === "string") return top;
-  const inner = err.body?.error?.details;
+  const inner = body?.error?.details;
   return isObject(inner) && typeof inner.code === "string" ? inner.code : undefined;
 }
 
@@ -129,3 +130,4 @@ export function familyLinkErrorKey(err: unknown, fallback: MessageKey = "family.
   if (err.status >= 500) return "login.server";
   return fallback;
 }
+

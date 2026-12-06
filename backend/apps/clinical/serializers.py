@@ -16,11 +16,14 @@ class ScanUploadSerializer(serializers.Serializer):
 
     patient_id = serializers.IntegerField(min_value=1)
     image = serializers.FileField(allow_empty_file=False, max_length=255)
+    # What the photo shows: a prescription (default, same as before) or a medicine strip / pack.
+    mode = serializers.ChoiceField(choices=[value for value, _ in PrescriptionScan.MODE], default="prescription")
 
 
 class ScanUploadResponseSerializer(serializers.Serializer):
     scan_id = serializers.IntegerField()
     status = serializers.CharField()
+    mode = serializers.CharField()
     idempotent_replay = serializers.BooleanField()
     retain_until = serializers.DateTimeField()
 
@@ -106,8 +109,9 @@ class ScanDetailSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PrescriptionScan
-        fields = ["scan_id", "patient_id", "status", "is_final", "error_code", "retain_until", "image_available",
-                  "requires_confirmation", "legibility", "drafts", "created_at", "disclaimer_version"]
+        fields = ["scan_id", "patient_id", "status", "mode", "is_final", "error_code", "retain_until",
+                  "image_available", "requires_confirmation", "legibility", "drafts", "created_at",
+                  "disclaimer_version"]
         read_only_fields = fields
 
     def _ready(self, obj) -> bool:

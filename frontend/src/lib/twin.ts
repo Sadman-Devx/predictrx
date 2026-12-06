@@ -1,4 +1,4 @@
-import type { MessageKey } from "../i18n";
+﻿import type { MessageKey } from "../i18n";
 import { api, ApiRequestError } from "./api";
 import { normalizeVerification } from "./results";
 import type {
@@ -245,7 +245,8 @@ const CODE_KEY: Partial<Record<string, MessageKey>> = {
 export function twinErrorKey(err: unknown): MessageKey {
   if (err instanceof ApiRequestError) {
     if (err.status === 0) return "twin.error.network";
-    const byCode = CODE_KEY[err.body?.error?.code ?? ""];
+    const b: any = err.body as any;
+    const byCode = CODE_KEY[b?.error?.code ?? ""];
     if (byCode) return byCode;
     if (err.status === 429) return "twin.error.tooMany";
     if (err.status === 404) return "twin.error.notFound";
@@ -260,3 +261,5 @@ export const LIMITATION_KEY: Partial<Record<string, MessageKey>> = {
   label_passages_not_searched: "twin.limit.label_passages_not_searched",
   unresolved_medications_not_checked: "twin.limit.unresolved_medications_not_checked",
 };
+
+

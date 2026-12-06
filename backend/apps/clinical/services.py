@@ -101,11 +101,12 @@ def _enqueue(scan_id: int) -> None:
         PrescriptionScan.objects.filter(pk=scan_id, status="queued").update(status="failed", error_code="enqueue_failed")
 
 
-def create_scan(request, *, patient_id: int, image) -> tuple[PrescriptionScan, bool]:
+def create_scan(request, *, patient_id: int, image, mode: str = "prescription") -> tuple[PrescriptionScan, bool]:
     """Store the image privately and queue extraction. Returns (scan, created). Call inside `transaction.atomic()`.
 
-    The same image re-sent for the same patient within SCAN_DEDUPE_WINDOW_SECONDS returns the existing scan
-    (a double click must not start two paid vision calls). A failed scan is never reused: uploading again retries.
+    The same image re-sent for the same patient AND the same mode within SCAN_DEDUPE_WINDOW_SECONDS returns the
+    existing scan (a double click must not start two paid vision calls). The same image sent in another mode is a new
+    scan. A failed scan is never reused: uploading again retries.
     """
     user = request.user
     patient = Patient.objects.filter(pk=patient_id, owner=user).first()
@@ -133,7 +134,7 @@ def create_scan(request, *, patient_id: int, image) -> tuple[PrescriptionScan, b
     digest = hashlib.sha256(data).hexdigest()
     since = timezone.now() - timedelta(seconds=settings.SCAN_DEDUPE_WINDOW_SECONDS)
     existing = (
-        PrescriptionScan.objects.filter(patient=patient, image_sha256=digest, created_at__gte=since)
+        PrescriptionScan.objects.filter(patient=patient, image_sha256=digest, mode=mode, created_at__gte=since)
         .exclude(status="failed")
         .exclude(image="")
         .order_by("-id")
@@ -143,7 +144,7 @@ def create_scan(request, *, patient_id: int, image) -> tuple[PrescriptionScan, b
         audit.record(request, audit.SCAN_UPLOAD, patient=patient, obj=existing, replay=True, bytes=len(data))
         return existing, False
 
-    scan = PrescriptionScan(patient=patient, content_type=content_type, image_sha256=digest,
+    scan = PrescriptionScan(patient=patient, content_type=content_type, image_sha256=digest, mode=mode,
                             retain_until=retention_deadline(patient.id))
     scan.image.save("scan", ContentFile(data), save=False)  # the real name is random: see models.scan_upload_path
     try:

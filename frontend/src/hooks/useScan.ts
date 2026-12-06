@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+﻿import { useCallback, useEffect, useState } from "react";
 import { ApiRequestError } from "../lib/api";
 import { getScan, type ScanDetail } from "../lib/scan";
 
@@ -9,11 +9,11 @@ const MAX_WATCH_MS = 3 * 60 * 1000; // past this we stop polling and say so (the
 
 /**
  * Why the screen cannot show a trustworthy live status right now (same meanings as the analysis run watcher).
- *  not_found    — no such scan for this user (401/403/404: a foreign scan is a 404 on the server)
- *  reconnecting — a request failed; we are retrying (non-final)
- *  connection   — the server could not be reached after several tries (final until Retry)
- *  server       — the server kept answering with errors (final until Retry)
- *  slow         — still not finished after MAX_WATCH_MS; the scan may yet finish (final until Retry)
+ *  not_found    â€” no such scan for this user (401/403/404: a foreign scan is a 404 on the server)
+ *  reconnecting â€” a request failed; we are retrying (non-final)
+ *  connection   â€” the server could not be reached after several tries (final until Retry)
+ *  server       â€” the server kept answering with errors (final until Retry)
+ *  slow         â€” still not finished after MAX_WATCH_MS; the scan may yet finish (final until Retry)
  */
 export type ScanIssue = "not_found" | "reconnecting" | "connection" | "server" | "slow";
 

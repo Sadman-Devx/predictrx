@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+﻿import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n";
-import { login as apiLogin, logout as apiLogout, restoreSession, setSessionExpiredHandler } from "../lib/api";
+import { api, login as apiLogin, logout as apiLogout, restoreSession, setSessionExpiredHandler } from "../lib/api";
 import type { User } from "../lib/types";
 
 interface AuthValue {
@@ -27,14 +27,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    void restoreSession().then((me) => {
-      if (cancelled) return;
-      if (me) {
-        setUser(me);
-        if (me.preferred_language === "bn" || me.preferred_language === "en") setLang(me.preferred_language);
+    void (async () => {
+      const ok = await restoreSession();
+      if (!cancelled && ok) {
+        try {
+          const me = await api<User>("/auth/me/");
+          if (!cancelled) {
+            setUser(me);
+            if (me.preferred_language === "bn" || me.preferred_language === "en") setLang(me.preferred_language);
+          }
+        } catch {
+          // stale/invalid session
+        }
       }
-      setReady(true);
-    });
+      if (!cancelled) setReady(true);
+    })();
     return () => {
       cancelled = true;
     };
@@ -43,7 +50,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      const me = await apiLogin(email, password);
+      await apiLogin(email, password);
+      const me = await api<User>("/auth/me/");
       setUser(me);
       if (me.preferred_language === "bn" || me.preferred_language === "en") setLang(me.preferred_language);
     },
