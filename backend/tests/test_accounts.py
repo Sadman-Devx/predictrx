@@ -43,7 +43,7 @@ class TestRegister:
         r = api_client.post(REGISTER, payload(role="pharmacist"), format="json")
         assert r.status_code == 201 and r.json()["role"] == "pharmacist"
 
-    @pytest.mark.parametrize("role", ["admin", "family", "superuser", ""])
+    @pytest.mark.parametrize("role", ["admin", "superuser", ""])  # `family` may self-register since roadmap #11
     def test_cannot_self_register_privileged_or_unknown_role(self, api_client, role):
         r = api_client.post(REGISTER, payload(role=role), format="json")
         assert r.status_code == 400
