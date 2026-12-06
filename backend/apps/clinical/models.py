@@ -20,6 +20,7 @@ def scan_upload_path(instance, filename):
 
 class PrescriptionScan(models.Model):
     STATUS = [("queued", "Queued"), ("processing", "Processing"), ("extracted", "Extracted"), ("failed", "Failed")]
+    MODE = [("prescription", "Prescription"), ("strip", "Medicine strip")]
 
     patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name="scans")
     # Private storage: no public URL exists for this file (core/storage.py). Served only by an owner-checked, audited view.
@@ -27,6 +28,7 @@ class PrescriptionScan(models.Model):
     content_type = models.CharField(max_length=30, blank=True, default="")  # sniffed from the file's bytes, not trusted from the client
     image_sha256 = models.CharField(max_length=64, blank=True, default="", db_index=True)  # same image twice -> one scan
     status = models.CharField(max_length=15, choices=STATUS, default="queued")
+    mode = models.CharField(max_length=12, choices=MODE, default="prescription")  # what the photo shows (roadmap #4)
     error_code = models.CharField(max_length=40, blank=True, default="")  # why a scan failed (machine code, no text from the image)
     extracted_json = models.JSONField(default=dict, blank=True)  # validated DRAFT only (no raw model text, no PII)
     retain_until = models.DateTimeField(db_index=True)

@@ -1,0 +1,41 @@
+drug_a,drug_b,note
+warfarin,ibuprofen,candidate: reviewer decides label from an independent source
+warfarin,naproxen,candidate: reviewer decides label from an independent source
+warfarin,ciprofloxacin,candidate: reviewer decides label from an independent source
+warfarin,metronidazole,candidate: reviewer decides label from an independent source
+warfarin,clopidogrel,candidate: reviewer decides label from an independent source
+warfarin,azithromycin,candidate: reviewer decides label from an independent source
+simvastatin,amlodipine,candidate: reviewer decides label from an independent source
+simvastatin,diltiazem,candidate: reviewer decides label from an independent source
+atorvastatin,clarithromycin,candidate: reviewer decides label from an independent source
+digoxin,verapamil,candidate: reviewer decides label from an independent source
+digoxin,furosemide,candidate: reviewer decides label from an independent source
+lisinopril,ibuprofen,candidate: reviewer decides label from an independent source
+losartan,spironolactone,candidate: reviewer decides label from an independent source
+enalapril,spironolactone,candidate: reviewer decides label from an independent source
+clopidogrel,omeprazole,candidate: reviewer decides label from an independent source
+aspirin,ibuprofen,candidate: reviewer decides label from an independent source
+aspirin,clopidogrel,candidate: reviewer decides label from an independent source
+metformin,ciprofloxacin,candidate: reviewer decides label from an independent source
+tramadol,sertraline,candidate: reviewer decides label from an independent source
+tramadol,fluoxetine,candidate: reviewer decides label from an independent source
+sertraline,aspirin,candidate: reviewer decides label from an independent source
+theophylline,ciprofloxacin,candidate: reviewer decides label from an independent source
+rivaroxaban,aspirin,candidate: reviewer decides label from an independent source
+apixaban,aspirin,candidate: reviewer decides label from an independent source
+metoprolol,verapamil,candidate: reviewer decides label from an independent source
+atenolol,verapamil,candidate: reviewer decides label from an independent source
+carvedilol,digoxin,candidate: reviewer decides label from an independent source
+prednisolone,ibuprofen,candidate: reviewer decides label from an independent source
+dexamethasone,ciprofloxacin,candidate: reviewer decides label from an independent source
+fluconazole,simvastatin,candidate: reviewer decides label from an independent source
+amoxicillin,cetirizine,candidate for 'none': reviewer must confirm absence from an independent source
+amoxicillin,pantoprazole,candidate for 'none': reviewer must confirm absence from an independent source
+acetaminophen,cetirizine,candidate for 'none': reviewer must confirm absence from an independent source
+loratadine,montelukast,candidate for 'none': reviewer must confirm absence from an independent source
+famotidine,cetirizine,candidate for 'none': reviewer must confirm absence from an independent source
+amlodipine,pantoprazole,candidate for 'none': reviewer must confirm absence from an independent source
+metformin,pantoprazole,candidate for 'none': reviewer must confirm absence from an independent source
+ondansetron,cetirizine,candidate for 'none': reviewer must confirm absence from an independent source
+atenolol,cetirizine,candidate for 'none': reviewer must confirm absence from an independent source
+losartan,pantoprazole,candidate for 'none': reviewer must confirm absence from an independent source

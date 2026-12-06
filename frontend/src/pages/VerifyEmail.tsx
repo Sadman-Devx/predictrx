@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+﻿import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { DisclaimerStrip } from "../components/ui/DisclaimerStrip";
 import { LanguageToggle } from "../components/ui/LanguageToggle";
@@ -43,7 +43,7 @@ export default function VerifyEmail() {
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
-    api("/auth/verify-email/", { method: "POST", skipRefresh: true, body: JSON.stringify({ token }) })
+    api("/auth/verify-email/", { method: "POST",  body: JSON.stringify({ token }) })
       .then(() => !cancelled && setState("ok"))
       .catch(() => !cancelled && setState("error")); // opening the link twice is fine on the server side
     return () => {
@@ -68,7 +68,7 @@ export default function VerifyEmail() {
     try {
     await api("/auth/verify-email/", {
       method: "POST",
-      skipRefresh: true,
+      
       body: JSON.stringify({ email: email.trim(), code }),
     });
     setState("ok");
@@ -87,7 +87,7 @@ export default function VerifyEmail() {
     try {
     await api("/auth/resend-verification/", {
       method: "POST",
-      skipRefresh: true,
+      
       body: JSON.stringify({ email: email.trim() }),
     });
     setCode("");
@@ -164,3 +164,4 @@ export default function VerifyEmail() {
     </div>
   );
 }
+

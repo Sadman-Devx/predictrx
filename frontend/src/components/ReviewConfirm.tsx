@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { DrugAutocomplete } from "./medication/DrugAutocomplete";
 import { ReviewRow } from "./ReviewRow";
@@ -54,7 +54,7 @@ function startErrorFor(err: unknown, stage: Stage): StartError {
     if (err.status === 429) return { key: "review.error.tooMany" };
     if (err.status === 404) return { key: "review.error.patient" };
     if (err.status === 409) return { key: "review.error.conflict" };
-    const code = (err.body?.error?.details as { code?: string } | undefined)?.code;
+    const body: any = err.body as any; const code = (body?.error?.details as { code?: string } | undefined)?.code ?? body?.error?.code;
     if (code === "unresolved_medications" || code === "unconfirmed_medications") return { key: "review.blocked.unresolved" };
     if (code === "not_enough_drugs") return { key: "review.blocked.min" };
     if (err.status >= 500) return { key: "login.server" };
@@ -114,10 +114,10 @@ export default function ReviewConfirm() {
       patientIdFrom(searchParams.get("patient")),
   );
 
-  const nextId = useRef(rows.reduce((max, r) => Math.max(max, r.id), 0) + 1);
-  const seq = useRef(new Map<number, number>()); // latest request number per row: stale answers are ignored
+  const nextId = useRef(rows.reduce((max, r) => Math.max(max, typeof r.id === 'number' ? r.id : 0), 0) + 1);
+  const seq = useRef(new Map<string | number, number>()); // latest request number per row: stale answers are ignored
   const idemKey = useRef<string | null>(null);
-  const saved = useRef(new Map<number, { sig: string; medicationId: number }>()); // row id -> medicine already saved for it
+  const saved = useRef(new Map<string | number, { sig: string; medicationId: number }>()); // row id -> medicine already saved for it
   const patientsSeq = useRef(0);
 
   const loadPatients = useCallback(async () => {
@@ -143,7 +143,7 @@ export default function ReviewConfirm() {
     };
   }, [loadPatients]);
 
-  const patch = useCallback((id: number, p: Partial<DraftRow>) => {
+  const patch = useCallback((id: string | number, p: Partial<DraftRow>) => {
     setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)));
   }, []);
 
@@ -155,7 +155,7 @@ export default function ReviewConfirm() {
   }, []);
 
   const resolve = useCallback(
-    async (id: number, name: string, strength: string) => {
+    async (id: string | number, name: string, strength: string) => {
       const n = (seq.current.get(id) ?? 0) + 1;
       seq.current.set(id, n);
       patch(id, { result: "loading", confirmed: false });
@@ -183,25 +183,25 @@ export default function ReviewConfirm() {
 
   const onPick = (s: DrugSuggestion) => add(s.name, s.strength || "");
 
-  function onSaveEdit(id: number, v: { rawText: string; strength: string; frequency: string }) {
+  function onSaveEdit(id: string | number, v: { rawText: string; strength: string; frequency: string }) {
     patch(id, { rawText: v.rawText, strength: v.strength, frequency: v.frequency });
     touch();
     void resolve(id, v.rawText, v.strength);
   }
 
-  function onPickCandidate(id: number, name: string) {
+  function onPickCandidate(id: string | number, name: string) {
     const row = rows.find((r) => r.id === id);
     patch(id, { rawText: name });
     touch();
     void resolve(id, name, row?.strength ?? "");
   }
 
-  function onRetry(id: number) {
+  function onRetry(id: string | number) {
     const row = rows.find((r) => r.id === id);
     if (row) void resolve(id, row.rawText, row.strength);
   }
 
-  function onRemove(id: number) {
+  function onRemove(id: string | number) {
     const row = rows.find((r) => r.id === id);
     seq.current.delete(id);
     saved.current.delete(id);

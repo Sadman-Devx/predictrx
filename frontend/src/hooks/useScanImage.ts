@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+﻿import { useCallback, useEffect, useState } from "react";
 import { ApiRequestError } from "../lib/api";
-import { fetchScanImage } from "../lib/scan";
+import { getScanImage } from "../lib/scan";
 
 /**
- * loading — request in flight
- * ready   — `url` is a blob URL for an <img>
- * gone    — 404: the image was deleted or purged after its retention period (the draft list is still available)
- * error   — anything else (offline, server error, the server sent something that is not an image)
+ * loading â€” request in flight
+ * ready   â€” `url` is a blob URL for an <img>
+ * gone    â€” 404: the image was deleted or purged after its retention period (the draft list is still available)
+ * error   â€” anything else (offline, server error, the server sent something that is not an image)
  */
 export type ScanImageState =
   | { status: "loading" }
@@ -28,7 +28,7 @@ export function useScanImage(scanId: number): { state: ScanImageState; retry: ()
     const controller = new AbortController();
     setState({ status: "loading" });
 
-    fetchScanImage(scanId, controller.signal)
+    getScanImage(scanId)
       .then((blob) => {
         if (cancelled) return;
         // Only show something the server declared as an image.

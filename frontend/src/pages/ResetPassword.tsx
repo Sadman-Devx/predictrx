@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+﻿import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { DisclaimerStrip } from "../components/ui/DisclaimerStrip";
 import { LanguageToggle } from "../components/ui/LanguageToggle";
@@ -34,7 +34,7 @@ export default function ResetPassword() {
       if (error.status === 0) return t("login.network");
       if (error.status === 429) return t("login.tooMany");
       if (error.status >= 500) return t("login.server");
-      const reasons = [...new Set(collectReasons(error.body?.error?.details))];
+      const reasons = [...new Set(collectReasons((error.body as any)?.error?.details))];
       if (reasons.length) return reasons.join(" ");
     }
     return t("reset.error");
@@ -48,7 +48,7 @@ export default function ResetPassword() {
     try {
       await api("/auth/password-reset/", {
         method: "POST",
-        skipRefresh: true,
+        
         body: JSON.stringify({ email: email.trim() }),
       });
       setStatus({ kind: "ok", text: t("reset.requestSent") });
@@ -71,7 +71,7 @@ export default function ResetPassword() {
     try {
       await api("/auth/password-reset/confirm/", {
         method: "POST",
-        skipRefresh: true,
+        
         body: JSON.stringify({ uid, token, password }),
       });
       setStatus({ kind: "ok", text: t("reset.changed") });
@@ -142,3 +142,8 @@ export default function ResetPassword() {
     </div>
   );
 }
+
+
+
+
+

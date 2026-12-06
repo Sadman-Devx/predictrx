@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+﻿import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { DisclaimerStrip } from "../components/ui/DisclaimerStrip";
 import { LanguageToggle } from "../components/ui/LanguageToggle";
 import { useI18n, type MessageKey } from "../i18n";
 import { api, ApiRequestError, loginWithGoogle } from "../lib/api";
+const bodyOf = (e: unknown): any => (e instanceof ApiRequestError ? (e.body as any) : null);
 import { collectReasons } from "../lib/errors";
 import { loadGoogleIdentityClient } from "../lib/googleIdentity";
 import "../styles/auth.css";
@@ -15,8 +16,7 @@ type Anim = "to-login" | "to-register" | null;
 type Notice = { kind: "ok" | "info"; key: MessageKey } | null;
 
 /**
- * Task #11. SEAM (roadmap section 5): `role` = "doctor" | "pharmacist" | "family" is the default guess for the register request.
- * Until the backend accepts "family" (task #11, backend side) it answers a family choice with a validation error.
+ * Self-registration roles. Backend accepts doctor/pharmacist/family (family has extra verification/consent guards).
  */
 type RegRole = "doctor" | "pharmacist" | "family";
 const REG_ROLES: { value: RegRole; key: MessageKey }[] = [
@@ -32,7 +32,7 @@ function errorKey(err: unknown): MessageKey {
   if (err instanceof ApiRequestError) {
     if (err.status === 0) return "login.network";
     if (err.status === 429) return "login.tooMany";
-    if (err.status === 403 && err.body?.error?.code === "email_not_verified") return "login.notVerified";
+    if (err.status === 403 && bodyOf(err)?.error?.code === "email_not_verified") return "login.notVerified";
     if (err.status >= 500) return "login.server";
   }
   return "login.failed"; // 400/401: wrong credentials (never say which one was wrong)
@@ -46,7 +46,7 @@ function registerErrorText(err: unknown, t: T): string {
     if (err.status === 0) return t("login.network");
     if (err.status === 429) return t("login.tooMany");
     if (err.status >= 500) return t("login.server");
-    const reasons = [...new Set(collectReasons(err.body?.error?.details))];
+    const reasons = [...new Set(collectReasons(bodyOf(err)?.error?.details))];
     if (reasons.length) return reasons.join(" ");
   }
   return t("auth.registerFailed");
@@ -60,7 +60,7 @@ function registerErrorText(err: unknown, t: T): string {
  */
 function isDuplicateEmail(err: unknown): boolean {
   if (!(err instanceof ApiRequestError) || err.status !== 400) return false;
-  const error = err.body?.error;
+  const error = bodyOf(err)?.error;
   if (error?.code === "email_taken") return true;
   const details = error?.details;
   if (details && typeof details === "object" && !Array.isArray(details)) {
@@ -74,7 +74,7 @@ function googleErrorKey(err: unknown): MessageKey {
   if (!(err instanceof ApiRequestError)) return "auth.googleFailed";
   if (err.status === 0) return "login.network";
 
-  switch (err.body?.error?.code) {
+  switch (bodyOf(err)?.error?.code) {
     case "provider_not_configured":
       return "auth.googleNotConfigured";
     case "provider_unreachable":
@@ -149,7 +149,7 @@ export default function Login() {
     setNotice(null);
     try {
       // The role is sent only from the register side: signing in must not try to change an account.
-      const me = await loginWithGoogle(idToken, lang, view === "register" ? regRole : undefined);
+      const me = await loginWithGoogle({ id_token: idToken, preferred_language: lang, role: view === "register" ? regRole : undefined });
       updateUser(me);
       navigate(from, { replace: true });
     } catch (err) {
@@ -257,7 +257,7 @@ export default function Login() {
     try {
       await api("/auth/resend-verification/", {
         method: "POST",
-        skipRefresh: true,
+        
         body: JSON.stringify({ email: email.trim() }),
       });
       navigate(`/verify-email?email=${encodeURIComponent(email.trim())}`, {
@@ -281,7 +281,7 @@ export default function Login() {
     try {
       const registration = await api<{ verification_email_sent: boolean }>("/auth/register/", {
         method: "POST",
-        skipRefresh: true,
+        
         body: JSON.stringify({
           email: regEmail.trim(),
           password: regPw,
@@ -570,3 +570,8 @@ function LockIcon() {
     </svg>
   );
 }
+
+
+
+
+

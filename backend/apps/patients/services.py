@@ -251,7 +251,7 @@ def _invite_account(email: str, display_name: str) -> tuple[User, bool]:
             )
         return user, True
     except IntegrityError:
-        user = User.objects.filter(email__iexact=email).first()
+        user = User.objects.find_by_email(email)
         if user is None or user.role != "family" or not user.is_active:
             raise _unavailable()
         return user, False
@@ -271,7 +271,7 @@ def link_family_member(
     email = email.strip().lower()
     relationship = relationship.strip()
 
-    user = User.objects.filter(email__iexact=email).first()
+    user = User.objects.find_by_email(email)
     if user is not None and (user.role != "family" or not user.is_active):
         raise _unavailable()
 

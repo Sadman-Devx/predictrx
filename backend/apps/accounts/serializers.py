@@ -26,7 +26,7 @@ class RegisterSerializer(serializers.Serializer):
 
     def validate_email(self, value: str) -> str:
         value = value.strip().lower()
-        if User.objects.filter(email=value).exists():
+        if User.objects.find_by_email(value) is not None:
             raise serializers.ValidationError("An account with this email already exists.", code="email_taken")
         return value
 
@@ -51,7 +51,12 @@ class LoginSerializer(TokenObtainPairSerializer):
         attrs[self.username_field] = str(attrs.get(self.username_field, "")).strip().lower()
         data = super().validate(attrs)  # wrong credentials already failed here: nothing below reveals an account
         user = self.user
-        if settings.REQUIRE_EMAIL_VERIFICATION and user.role in ("doctor", "pharmacist") and not user.email_verified:
+        # Clinicians: gated by the setting. Family: ALWAYS gated (roadmap #12), because the account is open to
+        # self-registration and reads health-related summaries, so an address nobody proved must never sign in.
+        needs_verified_email = user.role == "family" or (
+            settings.REQUIRE_EMAIL_VERIFICATION and user.role in ("doctor", "pharmacist")
+        )
+        if needs_verified_email and not user.email_verified:
             raise exceptions.PermissionDenied(detail="Please verify your email address first.", code="email_not_verified")
         return data
 
@@ -135,4 +140,6 @@ class SocialLoginSerializer(serializers.Serializer):
     code = serializers.CharField(required=False, allow_blank=True, max_length=2048)           # linkedin
     redirect_uri = serializers.URLField(required=False, allow_blank=True, max_length=512)     # linkedin
     preferred_language = serializers.ChoiceField(choices=services.LANGUAGES, default="bn")
+    # Only used when this sign-in CREATES the account; an existing account keeps its role (roadmap #11).
+    role = serializers.ChoiceField(choices=services.REGISTERABLE_ROLES, default="doctor")
 

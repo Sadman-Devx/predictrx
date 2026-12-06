@@ -19,7 +19,8 @@ from .serializers import (DraftMedicationSerializer, MedicationUpdateSerializer,
 class ScanUploadView(APIView):
     """POST /api/prescriptions/scan/ — upload a prescription photo. Returns at once with a scan id; OCR runs in Celery.
 
-    202 = new scan queued · 200 = the same image was just uploaded for this patient (existing scan returned).
+    Optional form field `mode`: `prescription` (default) or `strip` (a medicine strip / pack).
+    202 = new scan queued · 200 = the same image was just uploaded for this patient in the same mode (existing scan returned).
     Needs the patient's active `analysis` consent (403 `consent_required`). JPEG / PNG / WebP only, size-capped.
     """
 
@@ -40,6 +41,7 @@ class ScanUploadView(APIView):
         body = {
             "scan_id": scan.id,
             "status": scan.status,
+            "mode": scan.mode,
             "idempotent_replay": not created,
             "retain_until": scan.retain_until,
         }

@@ -4,9 +4,11 @@ import type { ResolveResult } from "./lib/drugs";
 export type RowResult = ResolveResult | "loading" | "error";
 
 export interface DraftRow {
-  id: number;
+  id: string | number;
   /** Exactly what was written / typed (brand as entered). */
   rawText: string;
+  /** Optional brand display field used by scan-derived rows. */
+  text?: string;
   strength: string;
   /** Informational only: never sent to the interaction check. */
   frequency: string;
@@ -18,6 +20,13 @@ export interface DraftRow {
    * (source "scan", not confirmed). Review & Confirm then updates and confirms THAT row instead of creating a second one.
    */
   medicationId?: number;
+  /** Scan-derived UI metadata (not used for analysis decisions). */
+  source?: "manual" | "scanned";
+  drugId?: number;
+  genericName?: string;
+  matchType?: string;
+  confidence?: number;
+  suggestions?: string[];
 }
 
 /** Router state passed from manual entry and from the scanner (Day 8) into the Review screen. */
@@ -35,17 +44,78 @@ export interface ReviewNavState {
 export function rowsFromState(state: unknown): DraftRow[] | null {
   const rows = (state as { rows?: unknown } | null)?.rows;
   if (!Array.isArray(rows) || rows.length === 0) return null;
-  const ok = rows.every(
-    (r) =>
-      r &&
-      typeof r === "object" &&
-      typeof (r as DraftRow).id === "number" &&
-      typeof (r as DraftRow).rawText === "string" &&
-      typeof (r as DraftRow).strength === "string" &&
-      typeof (r as DraftRow).frequency === "string" &&
-      (r as DraftRow).result !== undefined,
-  );
-  return ok ? (rows as DraftRow[]) : null;
+  const out: DraftRow[] = [];
+  for (const r of rows) {
+    if (!r || typeof r !== "object") return null;
+    const o = r as Record<string, unknown>;
+    const id = o.id;
+    const rawText = typeof o.rawText === "string" ? o.rawText : typeof o.text === "string" ? o.text : null;
+    const strength = typeof o.strength === "string" ? o.strength : "";
+    const frequency = typeof o.frequency === "string" ? o.frequency : "";
+    if ((typeof id !== "number" && typeof id !== "string") || rawText === null) return null;
+
+    // Scan flow rows come pre-shaped from scan.ts (no `result` field). Convert them to resolver-like rows.
+    let result: RowResult;
+    if (o.result === "loading" || o.result === "error" || (o.result && typeof o.result === "object")) {
+      result = o.result as RowResult;
+    } else {
+      const drugId = typeof o.drugId === "number" ? o.drugId : undefined;
+      const generic = typeof o.genericName === "string" ? o.genericName : undefined;
+      const matchType = typeof o.matchType === "string" ? o.matchType : undefined;
+      const confidence = typeof o.confidence === "number" ? o.confidence : undefined;
+      const suggestions = Array.isArray(o.suggestions) ? o.suggestions.filter((s): s is string => typeof s === "string") : undefined;
+      const confirmed = o.confirmed === true;
+      if (drugId && generic) {
+        result = {
+          status: "resolved",
+          input: rawText,
+          generic,
+          confidence: confidence ?? 1,
+          verified: false,
+          source: "scan",
+          match_type: (matchType as "exact" | "generic" | "fuzzy") ?? (confirmed ? "generic" : "exact"),
+          matched_name: rawText,
+          strength,
+          strength_matched: true,
+          aliases: [],
+        };
+      } else if (confirmed && generic) {
+        // Confirmed but no drug id in state: keep as fuzzy-confirmed resolved so UI can proceed once relinked.
+        result = {
+          status: "resolved",
+          input: rawText,
+          generic,
+          confidence: confidence ?? 0.8,
+          verified: false,
+          source: "scan",
+          match_type: "fuzzy",
+          matched_name: rawText,
+          strength,
+          strength_matched: true,
+          aliases: [],
+        };
+      } else {
+        result = {
+          status: "unresolved",
+          input: rawText,
+          reason: suggestions && suggestions.length > 0 ? "ambiguous" : "no_match",
+          candidates: suggestions,
+        };
+      }
+    }
+
+    out.push({
+      ...(o as Partial<DraftRow>),
+      id,
+      rawText,
+      strength,
+      frequency,
+      result,
+      confirmed: o.confirmed === true,
+      medicationId: typeof o.medicationId === "number" ? o.medicationId : undefined,
+    } as DraftRow);
+  }
+  return out;
 }
 
 /** A positive whole number from router state (patient id, scan id), or null. Never trusted blindly. */

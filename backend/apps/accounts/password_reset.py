@@ -47,8 +47,8 @@ def build_reset_link(user: User) -> str:
 
 def send_reset_email(email: str) -> bool:
     """Email a reset link if an active account exists. Returns True if a mail was sent. Never raises."""
-    user = User.objects.filter(email__iexact=email.strip(), is_active=True).first()
-    if user is None:
+    user = User.objects.find_by_email(email)
+    if user is None or not user.is_active:
         return False
     lang = user.preferred_language if user.preferred_language in _EMAIL_TEXT else "en"
     subject, body = _EMAIL_TEXT[lang]

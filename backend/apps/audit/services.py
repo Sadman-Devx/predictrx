@@ -1,4 +1,4 @@
-import ipaddress
+﻿import ipaddress
 import logging
 
 from rest_framework.throttling import BaseThrottle
@@ -23,6 +23,7 @@ ANALYSIS_START = "analysis_start"
 ANALYSIS_READ = "analysis_read"
 ANALYSIS_TRACE_READ = "analysis_trace_read"
 PATIENT_CARD_READ = "patient_card_read"  # the plain-Bangla patient card of a run was read by its owner
+VITALS_READ = "vitals_read"  # a clinician read a patient's vitals history
 FOLLOWUP_LIST = "followup_list"
 FOLLOWUP_CREATE = "followup_create"
 FOLLOWUP_UPDATE = "followup_update"
