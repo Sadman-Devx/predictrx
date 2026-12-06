@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type KeyboardEvent } from "react";
+﻿import { useId, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useI18n, type MessageKey } from "../i18n";
 import { rowState, type DraftRow, type RowState } from "../review";
 import { ResolveBadge } from "./medication/ResolveBadge";
@@ -23,11 +23,11 @@ const STATUS: Record<RowState, { tone: Tone; label: MessageKey }> = {
 
 interface Props {
   row: DraftRow;
-  onConfirm: (id: number) => void;
-  onRemove: (id: number) => void;
-  onSaveEdit: (id: number, v: { rawText: string; strength: string; frequency: string }) => void;
-  onPickCandidate: (id: number, name: string) => void;
-  onRetry: (id: number) => void;
+  onConfirm: (id: string | number) => void;
+  onRemove: (id: string | number) => void;
+  onSaveEdit: (id: string | number, v: { rawText: string; strength: string; frequency: string }) => void;
+  onPickCandidate: (id: string | number, name: string) => void;
+  onRetry: (id: string | number) => void;
 }
 
 /** One editable medication in the review list: raw text as written, resolved generic, status, edit / remove. */
@@ -108,7 +108,7 @@ export function ReviewRow({ row, onConfirm, onRemove, onSaveEdit, onPickCandidat
               <div className="small review-detail">
                 <div>
                   {t("med.generic")}: <strong>{result.generic}</strong>
-                  {result.aliases.length > 0 && <span className="muted"> · {t("med.also")}: {result.aliases.join(", ")}</span>}
+                  {result.aliases.length > 0 && <span className="muted"> Â· {t("med.also")}: {result.aliases.join(", ")}</span>}
                 </div>
                 {/* Confidence is always shown together with its basis (match type + source). */}
                 <ResolveBadge result={result} />
@@ -149,3 +149,4 @@ export function ReviewRow({ row, onConfirm, onRemove, onSaveEdit, onPickCandidat
     </li>
   );
 }
+

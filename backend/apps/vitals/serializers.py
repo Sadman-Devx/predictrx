@@ -1,9 +1,9 @@
-from rest_framework import serializers
+﻿from rest_framework import serializers
 
 from .models import VitalReading
 
 
-class IngestSerializer(serializers.Serializer):
+class VitalIngestSerializer(serializers.Serializer):
     device_id = serializers.CharField(max_length=64)
     patient_id = serializers.CharField(max_length=64)
     spo2 = serializers.IntegerField(min_value=50, max_value=100)
@@ -16,3 +16,4 @@ class VitalReadingSerializer(serializers.ModelSerializer):
         model = VitalReading
         fields = ["id", "patient_id", "spo2", "pulse", "source",
                   "severity", "alert_reason", "recorded_at"]
+

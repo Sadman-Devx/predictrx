@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from "react";
+﻿import { useCallback, useEffect, useState, type FormEvent } from "react";
 import "../../styles/consent.css";
 import { useI18n, type MessageKey } from "../../i18n";
 import { ApiRequestError } from "../../lib/api";
-import { activeConsent, analysisConsent, CONSENT_SCOPES, consentsOf, recordConsent, revokeConsent } from "../../lib/consent";
+import { activeConsent, analysisConsent, CONSENT_SCOPES, consentsOf, listConsents, recordConsent, revokeConsent } from "../../lib/consent";
 import { formatWhen } from "../../lib/format";
-import type { ConsentScope, Patient } from "../../lib/types";
+import type { ConsentRecord, ConsentScope, Patient } from "../../lib/types";
 import { StatusPill, type Tone } from "../ui/StatusPill";
 
 interface Props {
@@ -23,189 +23,218 @@ const SCOPE_TEXT: Record<ConsentScope, { label: MessageKey; hint: MessageKey }> 
 const GRANTED_BY: { value: string; key: MessageKey }[] = [
   { value: "Patient", key: "consent.by.patient" },
   { value: "Guardian", key: "consent.by.guardian" },
-  { value: "Family caregiver", key: "consent.by.caregiver" },
+  { value: "Representative", key: "consent.by.caregiver" },
 ];
 
-function errorKey(err: unknown, fallback: MessageKey): MessageKey {
+type Notice = { key: MessageKey } | null;
+
+function grantError(err: unknown): Notice {
   if (err instanceof ApiRequestError) {
-    if (err.status === 0) return "login.network";
-    if (err.status === 403) return "consent.error.forbidden";
-    if (err.status === 404 || err.status === 405) return "consent.error.unavailable";
+    const code = err.code?.toLowerCase();
+    if (code === "conflict" || err.status === 409) return { key: "consent.error.save" };
   }
-  return fallback;
+  return { key: "consent.error.save" };
+}
+
+/** One scope row. Each row manages its own "withdraw" confirmation so no second row can be changed by accident. */
+function ScopeRow({
+  scope,
+  record,
+  busy,
+  onRecord,
+  onRevoke,
+}: {
+  scope: ConsentScope;
+  record: ConsentRecord | undefined;
+  busy: boolean;
+  onRecord: (scope: ConsentScope, grantedBy: string) => Promise<void>;
+  onRevoke: (record: ConsentRecord) => Promise<void>;
+}) {
+  const { t, lang } = useI18n();
+  const [grantedBy, setGrantedBy] = useState("Patient");
+  const [confirming, setConfirming] = useState(false);
+
+  const active = record ? !record.revoked_at : false;
+  const statusKey: MessageKey = active ? "consent.status.active" : "consent.status.none";
+  const tone: Tone = active ? "ok" : "stop";
+  const whoKey = GRANTED_BY.find((g) => g.value === record?.granted_by)?.key;
+
+  async function handleRecord(e: FormEvent) {
+    e.preventDefault();
+    setConfirming(false);
+    await onRecord(scope, grantedBy);
+  }
+
+  return (
+    <li className={`consent-row ${active ? "is-active" : "is-missing"}`}>
+      <div className="consent-row__head">
+        <div>
+          <p className="consent-row__label">{t(SCOPE_TEXT[scope].label)}</p>
+          <p className="consent-row__hint">{t(SCOPE_TEXT[scope].hint)}</p>
+        </div>
+        <StatusPill tone={tone}>{t(statusKey)}</StatusPill>
+      </div>
+
+      {active && record ? (
+        <p className="consent-row__meta">
+          {t("consent.givenBy", {
+            who: whoKey ? t(whoKey) : (record.granted_by || "—"),
+            when: formatWhen(record.granted_at, lang),
+          })}
+        </p>
+      ) : null}
+      {!active && record?.revoked_at ? (
+        <p className="consent-row__meta">{formatWhen(record.revoked_at, lang)}</p>
+      ) : null}
+
+      {active && record ? (
+        <div className="consent-row__actions">
+          {!confirming ? (
+            <button type="button" className="btn btn--sm btn--ghost-danger" disabled={busy} onClick={() => setConfirming(true)}>
+              {t("consent.revoke")}
+            </button>
+          ) : (
+            <div className="consent-confirm" role="alert">
+              <span className="consent-confirm__text">{t("consent.revoke.ask")}</span>
+              <div className="consent-confirm__actions">
+                <button
+                  type="button"
+                  className="btn btn--sm btn--danger"
+                  disabled={busy}
+                  onClick={() => {
+                    setConfirming(false);
+                    void onRevoke(record);
+                  }}
+                >
+                  {t("consent.revoke.yes")}
+                </button>
+                <button type="button" className="btn btn--sm btn--ghost" disabled={busy} onClick={() => setConfirming(false)}>
+                  {t("consent.revoke.no")}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <form className="consent-grant" onSubmit={handleRecord}>
+          <label className="consent-grant__who">
+            <span>{t("consent.form.by")}</span>
+            <select className="field__input field__input--sm" value={grantedBy} onChange={(e) => setGrantedBy(e.target.value)} disabled={busy}>
+              {GRANTED_BY.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {t(opt.key)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="btn btn--sm btn--primary" disabled={busy}>
+            {t("consent.record")}
+          </button>
+        </form>
+      )}
+      <span className="sr-only" aria-live="polite">{/* keeps status changes announced without moving focus */}</span>
+    </li>
+  );
 }
 
 /**
- * Consent panel (Day 9). Shows, for one patient, which consents are active (analysis, family view, longer image storage),
- * lets the owner record one, and lets the owner withdraw one.
- *
- * Nothing is guessed: if the server does not send the consent list, the panel says it cannot tell and does not show "active".
- * Withdrawing asks once more. Both actions are written to the audit log by the server.
+ * Per-patient consent, one row per scope (record / withdraw). The analysis-consent banner sits at the top: it reads
+ * from the fetched consent records (truth), never from a guess.
  */
 export function ConsentPanel({ patient, onChanged }: Props) {
-  const { t, lang } = useI18n();
-
-  const list = consentsOf(patient);
-  const overall = analysisConsent(patient);
-
-  const [formScope, setFormScope] = useState<ConsentScope | null>(null);
-  const [grantedBy, setGrantedBy] = useState(GRANTED_BY[0].value);
-  const [attest, setAttest] = useState(false);
-  const [confirmId, setConfirmId] = useState<number | null>(null);
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<MessageKey | null>(null);
-  const [notice, setNotice] = useState<MessageKey | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [records, setRecords] = useState<ConsentRecord[] | null>(consentsOf(patient));
 
-  function openForm(scope: ConsentScope) {
-    setFormScope(scope);
-    setGrantedBy(GRANTED_BY[0].value);
-    setAttest(false);
-    setConfirmId(null);
-    setError(null);
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const list = await listConsents(patient.id);
+      setRecords(consentsOf(list) ?? []);
+    } catch {
+      // Keep whatever we had; panel will show unknown rather than guessing.
+      setRecords((prev) => prev ?? consentsOf(patient));
+    } finally {
+      setLoading(false);
+    }
+  }, [patient]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const analysis = analysisConsent(records);
+
+  async function handleRecord(scope: ConsentScope, grantedBy: string) {
+    setBusy(true);
     setNotice(null);
-  }
-
-  async function onSave(e: FormEvent) {
-    e.preventDefault();
-    if (busy || formScope === null || !attest) return;
-    setBusy(true);
-    setError(null);
     try {
-      await recordConsent(patient.id, formScope, grantedBy);
-      setFormScope(null);
-      setNotice("consent.saved");
+      await recordConsent(patient.id, scope, grantedBy);
+      await refresh();
       await onChanged();
+      setNotice({ key: "consent.saved" });
     } catch (err) {
-      setError(errorKey(err, "consent.error.save"));
+      setNotice(grantError(err));
     } finally {
       setBusy(false);
     }
   }
 
-  async function onRevoke(consentId: number) {
-    if (busy) return;
+  async function handleRevoke(record: ConsentRecord) {
     setBusy(true);
-    setError(null);
+    setNotice(null);
     try {
-      await revokeConsent(patient.id, consentId);
-      setConfirmId(null);
-      setNotice("consent.revoked");
+      await revokeConsent(patient.id, record.id);
+      await refresh();
       await onChanged();
-    } catch (err) {
-      setError(errorKey(err, "consent.error.revoke"));
+      setNotice({ key: "consent.revoked" });
+    } catch {
+      setNotice({ key: "consent.error.revoke" });
     } finally {
       setBusy(false);
     }
   }
 
-  // ---- banner: the state of the consent that matters most (analysis) ----
-  const banner: { tone: Tone; title: MessageKey; text?: MessageKey } =
-    overall === "active"
-      ? { tone: "ok", title: "consent.banner.active" }
-      : overall === "missing"
-        ? { tone: "warn", title: "consent.banner.missing.title", text: "consent.banner.missing.text" }
-        : { tone: "neutral", title: "consent.banner.unknown.title", text: "consent.banner.unknown.text" };
+  const bannerTone: Tone = analysis === true ? "ok" : analysis === false ? "stop" : "warn";
 
   return (
-    <section className="card consent-panel" aria-labelledby="consent-title">
-      <h2 id="consent-title">{t("consent.title")}</h2>
-      <p className="muted">{t("consent.hint")}</p>
-
-      <div className={`consent-banner tone-${banner.tone}`} role="note">
-        <StatusPill tone={banner.tone}>{t(banner.title)}</StatusPill>
-        {banner.text && <p>{t(banner.text)}</p>}
+    <section className="card consent-panel" aria-labelledby="consent-heading">
+      <div className="consent-panel__head">
+        <div>
+          <p className="eyebrow">{t("consent.title")}</p>
+          <h2 id="consent-heading" className="consent-panel__title">{t("consent.title")}</h2>
+          <p className="consent-panel__lede">{t("consent.hint")}</p>
+        </div>
       </div>
 
-      <div role="status" aria-live="polite">
-        {notice && <p className="consent-notice">{t(notice)}</p>}
+      <div className={`consent-banner tone-${bannerTone}`} role="status" aria-live="polite">
+        <span className="consent-banner__dot" aria-hidden="true" />
+        <p className="consent-banner__text">
+          {analysis === true
+            ? t("consent.banner.active")
+            : analysis === false
+              ? `${t("consent.banner.missing.title")} ${t("consent.banner.missing.text")}`
+              : `${t("consent.banner.unknown.title")} ${t("consent.banner.unknown.text")}`}
+        </p>
       </div>
-      {error && <p className="alert" role="alert">{t(error)}</p>}
+
+      {notice ? <p className={`form-feedback ${notice.key.includes("error") ? "is-error" : "is-ok"}`}>{t(notice.key)}</p> : null}
+      {loading ? <p className="muted small">{t("common.loading")}</p> : null}
 
       <ul className="consent-list">
-        {CONSENT_SCOPES.map((scope) => {
-          const active = list ? activeConsent(list, scope) : null;
-          const text = SCOPE_TEXT[scope];
-          const asking = confirmId !== null && active !== null && active.id === confirmId;
-          const tone: Tone = list === null ? "neutral" : active ? "ok" : "warn";
-          const statusKey: MessageKey = list === null ? "consent.status.unknown" : active ? "consent.status.active" : "consent.status.none";
-          const when = active ? formatWhen(active.granted_at, lang) : "";
-
-          return (
-            <li key={scope} className="consent-row">
-              <div className="consent-main">
-                <strong>{t(text.label)}</strong>
-                <span className="muted small">{t(text.hint)}</span>
-                {active && (
-                  <span className="muted small">
-                    {t("consent.givenBy", { who: active.granted_by || "—", when: when || "—" })}
-                  </span>
-                )}
-              </div>
-
-              <div className="consent-side">
-                <StatusPill tone={tone}>{t(statusKey)}</StatusPill>
-
-                {active && !asking && (
-                  <button type="button" className="btn secondary" disabled={busy} onClick={() => { setConfirmId(active.id); setNotice(null); setError(null); }}>
-                    {t("consent.revoke")}
-                  </button>
-                )}
-
-                {!active && formScope !== scope && (
-                  <button type="button" className="btn secondary" disabled={busy} onClick={() => openForm(scope)}>
-                    {t("consent.record")}
-                  </button>
-                )}
-              </div>
-
-              {asking && active && (
-                <div className="consent-confirm" role="group" aria-label={t("consent.revoke.ask")}>
-                  <p>{t("consent.revoke.ask")}</p>
-                  <div className="row">
-                    <button type="button" className="btn" disabled={busy} onClick={() => void onRevoke(active.id)}>
-                      {busy ? t("consent.saving") : t("consent.revoke.yes")}
-                    </button>
-                    <button type="button" className="btn secondary" disabled={busy} onClick={() => setConfirmId(null)}>
-                      {t("consent.revoke.no")}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {formScope === scope && (
-                <form className="consent-form" onSubmit={onSave} noValidate aria-label={t("consent.form.title", { scope: t(text.label) })}>
-                  <h3>{t("consent.form.title", { scope: t(text.label) })}</h3>
-
-                  <label className="field">
-                    {t("consent.form.by")}
-                    <select value={grantedBy} onChange={(e) => setGrantedBy(e.target.value)} disabled={busy}>
-                      {GRANTED_BY.map((g) => (
-                        <option key={g.value} value={g.value}>{t(g.key)}</option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="confirm-check">
-                    <input type="checkbox" checked={attest} onChange={(e) => setAttest(e.target.checked)} disabled={busy} />
-                    <span>{t("consent.form.attest")}</span>
-                  </label>
-
-                  <div className="row">
-                    <button type="submit" className="btn" disabled={busy || !attest}>
-                      {busy ? t("consent.saving") : t("consent.form.save")}
-                    </button>
-                    <button type="button" className="btn secondary" disabled={busy} onClick={() => setFormScope(null)}>
-                      {t("patients.cancel")}
-                    </button>
-                  </div>
-                </form>
-              )}
-            </li>
-          );
-        })}
+        {CONSENT_SCOPES.map((scope) => (
+          <ScopeRow
+            key={scope}
+            scope={scope}
+            record={activeConsent(records, scope) ?? records?.find((r) => r.scope === scope)}
+            busy={busy || loading}
+            onRecord={handleRecord}
+            onRevoke={handleRevoke}
+          />
+        ))}
       </ul>
-
-      {list === null && <p className="muted small">{t("consent.unknown.note")}</p>}
     </section>
   );
 }

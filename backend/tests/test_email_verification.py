@@ -135,14 +135,12 @@ class TestLoginGate:
         )
         assert response.status_code == 401
 
-    def test_family_and_admin_are_exempt(self, api_client, make_user, settings):
+    def test_admin_is_exempt(self, api_client, make_user, settings):
+        # Family is NOT exempt any more (roadmap #12): see tests/test_family_accounts.py.
         settings.REQUIRE_EMAIL_VERIFICATION = True
-        for role in ("family", "admin"):
-            user = make_user(role)
-            response = api_client.post(
-                LOGIN, {"email": user.email, "password": TEST_PASSWORD}, format="json"
-            )
-            assert response.status_code == 200, role
+        user = make_user("admin")
+        response = api_client.post(LOGIN, {"email": user.email, "password": TEST_PASSWORD}, format="json")
+        assert response.status_code == 200
 
     def test_reset_link_counts_as_proof_of_the_mailbox(self, api_client, make_user, settings):
         settings.REQUIRE_EMAIL_VERIFICATION = True

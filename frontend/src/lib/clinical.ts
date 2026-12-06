@@ -48,8 +48,7 @@ export const addMedication = (patientId: number, data: MedicationInput) =>
  * Exact (case-insensitive) match only: a near-miss returns null and the medicine is saved as "unresolved"
  * rather than being linked to the wrong drug (rule.md §1: never guess).
  *
- * GET /api/drugs/ currently ignores `?search=` (DrugFilter exists but is not set as `filterset_class` on DrugListView),
- * so this follows the pages until it finds the exact name. Once the backend wires the filter, the first page is enough.
+ * Uses backend drug search/filter and follows pages until an exact generic-name match is found.
  */
 export async function findDrugId(generic: string): Promise<number | null> {
   const wanted = generic.trim().toLowerCase();

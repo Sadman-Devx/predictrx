@@ -7,6 +7,13 @@ from .email_canonical import canonical_email
 class UserManager(BaseUserManager):
     use_in_migrations = True
 
+    def find_by_email(self, email: str):
+        """Return the account for this mailbox, using the canonical email identity."""
+        value = (email or "").strip().lower()
+        if not value:
+            return None
+        return self.filter(email_canonical=canonical_email(value)).first()
+
     def _create(self, email, password, **extra):
         if not email:
             raise ValueError("Email is required")

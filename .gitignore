@@ -25,3 +25,4 @@ data/processed/*
 .idea/
 .vscode/
 *.tsbuildinfo
+data/eval/scan_images/

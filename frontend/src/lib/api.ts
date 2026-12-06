@@ -1,175 +1,187 @@
-import type { ApiError, User } from "./types";
-
-const BASE = import.meta.env.VITE_API_URL ?? "/api";
-
-// The short-lived access token lives in memory only (rule.md §5: never localStorage). The long-lived refresh token is
-// an httpOnly cookie set by the server: JavaScript never sees it, and it is what keeps you signed in after a reload
-// (see restoreSession). `credentials: "include"` makes the browser send that cookie even if VITE_API_URL is another origin.
-let accessToken: string | null = null;
-let onSessionExpired: (() => void) | null = null;
-
-export function setTokens(access: string | null) {
-  accessToken = access;
-}
-export function setSessionExpiredHandler(fn: (() => void) | null) {
-  onSessionExpired = fn;
+﻿// Returns the API base URL for the current build without defaulting an explicit
+// empty string to "/api" (empty string breaks requests into "/auth/...").
+export function resolveApiBase(rawValue: string | undefined): string {
+  const value = rawValue?.trim();
+  return value ? value.replace(/\/+$/, "") : "/api";
 }
 
-/** status 0 = the request never reached the server (offline, DNS, CORS). */
+const BASE = resolveApiBase(import.meta.env.VITE_API_URL);
+const REFRESH_PATH = "/auth/token/refresh/";
+const LOGIN_PATH = "/auth/login/";
+
+export interface ApiErrorBody {
+  code?: string;
+  message?: string;
+  details?: unknown;
+}
+
 export class ApiRequestError extends Error {
-  constructor(public status: number, public body: ApiError | null) {
-    super(body?.error?.message ?? (status === 0 ? "Network error" : `Request failed (${status})`));
+  constructor(
+    public status: number,
+    public body: unknown,
+    public code?: string,
+  ) {
+    super(code || `HTTP ${status}`);
+    this.name = "ApiRequestError";
   }
 }
 
-// One refresh at a time: if 3 requests get 401 together they share a single refresh call
-// (refresh tokens rotate and are blacklisted, so parallel refreshes would invalidate each other).
-let refreshing: Promise<boolean> | null = null;
-function refreshAccess(): Promise<boolean> {
-  refreshing ??= (async () => {
-    try {
-      // No token in the body: the server reads the httpOnly cookie and rotates it.
-      const res = await fetch(`${BASE}/auth/token/refresh/`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      });
-      if (!res.ok) return false;
-      const data = (await res.json()) as { access: string };
-      setTokens(data.access);
-      return true;
-    } catch {
-      return false;
-    } finally {
-      refreshing = null;
-    }
-  })();
-  return refreshing;
+let accessToken: string | null = null;
+let refreshPromise: Promise<boolean> | null = null;
+let sessionExpiredHandler: (() => void) | null = null;
+
+export function setSessionExpiredHandler(handler: (() => void) | null) {
+  sessionExpiredHandler = handler;
 }
 
-interface Options extends RequestInit {
-  /** Don't try refresh-and-retry on 401 (used by login itself). */
-  skipRefresh?: boolean;
+/** Access token lives in memory only (never localStorage) so an XSS read can't steal a reusable session. */
+export function setAccessToken(token: string | null) {
+  accessToken = token;
 }
 
-export async function api<T>(path: string, { skipRefresh, ...init }: Options = {}): Promise<T> {
+export function getAccessToken() {
+  return accessToken;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function toError(err: unknown): ApiErrorBody {
+  if (!isRecord(err)) return {};
+  if (isRecord(err.error)) return err.error as ApiErrorBody;
+  // DRF serializers often return { field: ["msg"] }
+  if (typeof err.detail === "string") return { message: err.detail, details: err };
+  return { details: err };
+}
+
+async function parseBody(res: Response): Promise<unknown> {
+  const text = await res.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+async function refreshSession(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const res = await fetch(`${BASE}${REFRESH_PATH}`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        if (!res.ok) {
+          accessToken = null;
+          sessionExpiredHandler?.();
+          return false;
+        }
+        const body = (await parseBody(res)) as { access?: string } | null;
+        accessToken = body?.access ?? null;
+        if (!accessToken) sessionExpiredHandler?.();
+        return Boolean(accessToken);
+      } catch {
+        accessToken = null;
+        sessionExpiredHandler?.();
+        return false;
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+  }
+  return refreshPromise;
+}
+
+async function apiFetch(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
   const headers = new Headers(init.headers);
-  if (!(init.body instanceof FormData) && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
+  if (init.body && !headers.has("Content-Type") && !isFormData) {
+    headers.set("Content-Type", "application/json");
+  }
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
 
-  let res: Response;
-  try {
-    res = await fetch(`${BASE}${path}`, { credentials: "include", ...init, headers });
-  } catch {
-    throw new ApiRequestError(0, null);
-  }
+  const res = await fetch(`${BASE}${path}`, { ...init, headers, credentials: "include" });
 
-  if (res.status === 401 && !skipRefresh) {
-    if (await refreshAccess()) return api<T>(path, { ...init, skipRefresh: true }); // retry once, new token
-    setTokens(null);
-    onSessionExpired?.();
+  // A 401 on a normal call means the short-lived access token expired: refresh once via the httpOnly cookie.
+  if (res.status === 401 && retry && path !== REFRESH_PATH && path !== LOGIN_PATH) {
+    const refreshed = await refreshSession();
+    if (refreshed) return apiFetch(path, init, false);
   }
-
-  if (!res.ok) {
-    let body: ApiError | null = null;
-    try {
-      body = (await res.json()) as ApiError;
-    } catch {
-      /* non-JSON error */
-    }
-    throw new ApiRequestError(res.status, body);
-  }
-  return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+  return res;
 }
 
-interface BlobOptions {
-  signal?: AbortSignal;
-  skipRefresh?: boolean;
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await apiFetch(path, init);
+  if (res.status === 204) return undefined as T;
+
+  const body = await parseBody(res);
+  if (!res.ok) {
+    const err = toError(body);
+    throw new ApiRequestError(res.status, body, err.code);
+  }
+  return body as T;
 }
 
-/**
- * GET a binary body (the prescription image). An <img src> cannot send the Authorization header and the server has
- * deliberately no public image URL, so the image is fetched here and shown from a blob URL (backend ScanImageView).
- * Same auth, same single refresh-and-retry and same error type as api().
- */
-export async function apiBlob(path: string, { signal, skipRefresh }: BlobOptions = {}): Promise<Blob> {
-  const headers = new Headers();
-  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
-
-  let res: Response;
-  try {
-    res = await fetch(`${BASE}${path}`, { headers, signal, cache: "no-store" });
-  } catch {
-    throw new ApiRequestError(0, null);
-  }
-
-  if (res.status === 401 && !skipRefresh) {
-    if (await refreshAccess()) return apiBlob(path, { signal, skipRefresh: true });
-    setTokens(null);
-    onSessionExpired?.();
-  }
-
+// Some endpoints return a file (image/PDF). We keep the same 401->refresh handling, but return a Blob.
+export async function apiBlob(path: string, init: RequestInit = {}): Promise<Blob> {
+  const res = await apiFetch(path, init);
   if (!res.ok) {
-    let body: ApiError | null = null;
-    try {
-      body = (await res.json()) as ApiError;
-    } catch {
-      /* the image endpoint answers errors as JSON; anything else is treated as a plain failure */
-    }
-    throw new ApiRequestError(res.status, body);
+    const body = await parseBody(res);
+    const err = toError(body);
+    throw new ApiRequestError(res.status, body, err.code);
   }
   return res.blob();
 }
 
-export async function login(email: string, password: string): Promise<User> {
-  // The response also carries the refresh token in development; it is ignored on purpose: the cookie is what counts.
-  const data = await api<{ access: string }>("/auth/login/", {
+export type Tokens = { access: string; refresh?: string };
+
+export async function login(email: string, password: string) {
+  const data = await api<Tokens>(LOGIN_PATH, { method: "POST", body: JSON.stringify({ email, password }) });
+  setAccessToken(data.access);
+  return data;
+}
+
+type SocialProvider = "google" | "facebook" | "linkedin";
+
+export interface GoogleLoginRequest {
+  id_token: string;
+  preferred_language?: "bn" | "en";
+  role?: "doctor" | "pharmacist" | "family";
+}
+
+/** POST /api/auth/social/google/ (and other providers) - exchange a provider credential for our JWT pair. */
+export async function loginWithProvider(provider: SocialProvider, payload: Record<string, unknown>) {
+  const data = await api<Tokens>(`/auth/social/${provider}/`, {
     method: "POST",
-    body: JSON.stringify({ email, password }),
-    skipRefresh: true,
+    body: JSON.stringify(payload),
   });
-  setTokens(data.access);
-  return api<User>("/auth/me/");
+  setAccessToken(data.access);
+  return data;
 }
 
-/**
- * `role` is sent only when given (the register side of the sign-in screen). SEAM (roadmap section 5): the field name `role`
- * is the default guess; the backend side is built in task #11 and matched on merge day.
- */
-export async function loginWithGoogle(idToken: string, preferredLanguage: string, role?: string): Promise<User> {
-  const data = await api<{ access: string }>("/auth/social/google/", {
-    method: "POST",
-    body: JSON.stringify({ id_token: idToken, preferred_language: preferredLanguage, ...(role ? { role } : {}) }),
-    skipRefresh: true,
-  });
-  setTokens(data.access);
-  try {
-    return await api<User>("/auth/me/", { skipRefresh: true });
-  } catch (error) {
-    setTokens(null);
-    throw error;
-  }
+export async function loginWithGoogle(payload: GoogleLoginRequest): Promise<import("./types").User> {
+  await loginWithProvider("google", payload as unknown as Record<string, unknown>);
+  return api<import("./types").User>("/auth/me/");
 }
 
-/** Called once when the app starts: if the httpOnly session cookie is still valid, sign the user in again. */
-export async function restoreSession(): Promise<User | null> {
-  try {
-    if (!(await refreshAccess())) return null;
-    return await api<User>("/auth/me/", { skipRefresh: true });
-  } catch {
-    setTokens(null);
-    return null;
-  }
+/** Try to rebuild a session from the refresh cookie (used on page load / hard refresh). */
+export async function restoreSession(): Promise<boolean> {
+  return refreshSession();
 }
 
-export async function logout(): Promise<void> {
+export async function logout() {
   try {
-    // The server blacklists the refresh token from the cookie and clears it.
-    await api("/auth/logout/", { method: "POST", body: "{}", skipRefresh: true });
-  } catch {
-    /* the server-side blacklist is best effort; we still drop the access token locally */
+    await api("/auth/logout/", { method: "POST", body: JSON.stringify({}) });
   } finally {
-    setTokens(null);
+    accessToken = null;
   }
 }
+
+
+
+
+

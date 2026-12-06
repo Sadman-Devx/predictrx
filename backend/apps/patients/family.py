@@ -55,10 +55,13 @@ ALERT_TEXT = {
 
 # ------------------------------------------------------------------------------------------------ access
 def usable_links(user):
-    """Links this family user may use right now: link on, `family_view` consent active, account active."""
+    """Links this family user may use right now: link on, `family_view` consent active, account active, role family,
+    and the email address verified (roadmap #12: an unproven mailbox never reads a patient summary)."""
     return FamilyLink.objects.filter(
         family_user=user,
         family_user__is_active=True,
+        family_user__role="family",
+        family_user__email_verified=True,
         is_active=True,
         consent__scope=FAMILY_SCOPE,
         consent__revoked_at__isnull=True,

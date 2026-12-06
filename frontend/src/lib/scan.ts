@@ -1,14 +1,16 @@
-import type { DraftRow } from "../review";
+﻿import type { DraftRow } from "../review";
 import { api, apiBlob } from "./api";
 import { resolveMedications, type ResolveResult } from "./drugs";
 import type { ResolutionStatus } from "./types";
 
 // Mirrors backend/apps/clinical (ScanUploadSerializer, ScanDetailSerializer, DraftMedicationSerializer). Keep in sync with /api/schema/.
 export type ScanStatus = "queued" | "processing" | "extracted" | "failed";
+export type ScanMode = "prescription" | "strip";
 
 export interface ScanUploadResponse {
   scan_id: number;
   status: ScanStatus;
+  mode: ScanMode;
   /** true = the same image was just uploaded for this patient, so the existing scan is returned (no second vision call). */
   idempotent_replay: boolean;
   retain_until: string;
@@ -47,55 +49,62 @@ export interface ScanDetail {
   scan_id: number;
   patient_id: number;
   status: ScanStatus;
+  mode: ScanMode;
   is_final: boolean;
-  /** Machine code, "" unless the scan failed. */
   error_code: string;
   retain_until: string;
+  /** true while the private image file is still stored (false once deleted/expired). */
   image_available: boolean;
   requires_confirmation: boolean;
-  /** "clear" | "partial" | "poor" | "unknown" once extracted, otherwise null. */
   legibility: string | null;
-  /** null until the scan is "extracted": a partial extraction never looks final. */
-  drafts: ScanDraft[] | null;
   created_at: string;
   disclaimer_version: string;
+  /** null while the scan is not extracted; a list (possibly empty) once extracted. */
+  drafts: ScanDraft[] | null;
 }
 
-/**
- * What the photo shows. SEAM (roadmap section 5): `mode` = "prescription" | "strip" is the default guess; the backend scan view
- * and the strip prompt are built in task #4 and matched on merge day.
- */
-export type ScanMode = "prescription" | "strip";
+export interface DraftUpdate {
+  raw_text?: string;
+  brand_name?: string;
+  strength?: string;
+  frequency?: string;
+  drug_id?: number | null;
+  confirmed_by_user?: boolean;
+}
 
-/** POST /api/prescriptions/scan/ (multipart). The server decides the file type from the bytes and the patient from the signed-in user. */
-export function uploadScan(patientId: number, image: File, mode: ScanMode = "prescription"): Promise<ScanUploadResponse> {
+/** POST /api/prescriptions/scan/ - upload the image (multipart). Poll getScan() until status is extracted/failed. */
+export const uploadScan = (patientId: number, file: File, mode: ScanMode = "prescription") => {
   const form = new FormData();
   form.append("patient_id", String(patientId));
   form.append("mode", mode);
-  form.append("image", image);
+  form.append("image", file);
   return api<ScanUploadResponse>("/prescriptions/scan/", { method: "POST", body: form });
-}
+};
 
-/** GET /api/prescriptions/scan/{id}/ — the polling target. The draft list is included once `status` is "extracted". */
+/** GET /api/prescriptions/scan/{id}/ - the scan and, when extracted, its draft list. */
 export const getScan = (scanId: number, signal?: AbortSignal) =>
   api<ScanDetail>(`/prescriptions/scan/${scanId}/`, { signal });
 
-/** GET /api/prescriptions/scan/{id}/image/ — authenticated and audited; shown from a blob URL (there is no public image URL). */
-export const fetchScanImage = (scanId: number, signal?: AbortSignal) =>
-  apiBlob(`/prescriptions/scan/${scanId}/image/`, { signal });
+/** GET /api/prescriptions/scan/{id}/image/ - the private scan image as a Blob (owner only). */
+export const getScanImage = (scanId: number) => apiBlob(`/prescriptions/scan/${scanId}/image/`);
+
+/** DELETE /api/prescriptions/scan/{id}/ - remove the stored image now (the draft rows stay). */
+export const deleteScanImage = (scanId: number) => api<void>(`/prescriptions/scan/${scanId}/`, { method: "DELETE" });
 
 /** Body for PATCH /api/medications/{id}/ when the Review screen confirms a scanned row. */
-export interface DraftUpdate {
-  raw_text: string;
-  brand_name: string;
-  strength: string;
-  frequency: string;
-  /** The generic the person accepted. Sent together with the name so the server keeps the link. */
-  drug_id: number | null;
-  confirmed_by_user: true;
-}
+export const draftUpdateFromRow = (row: DraftRow): DraftUpdate => {
+  const name = row.rawText || row.text || "";
+  return {
+    raw_text: name,
+    brand_name: name,
+    strength: row.strength,
+    frequency: row.frequency,
+    drug_id: row.drugId ?? null,
+    confirmed_by_user: row.confirmed,
+  };
+};
 
-/** Edit and confirm one scanned draft IN PLACE (so "Run analysis" does not create a second copy of the medicine). */
+/** Save a confirmed/edited scanned draft. The server links/unlinks the drug and sets the real resolution status. */
 export const confirmScanDraft = (medicationId: number, body: DraftUpdate) =>
   api<{ id: number }>(`/medications/${medicationId}/`, { method: "PATCH", body: JSON.stringify(body) });
 
@@ -103,36 +112,74 @@ export const confirmScanDraft = (medicationId: number, body: DraftUpdate) =>
 export const deleteScanDraft = (medicationId: number) =>
   api<void>(`/medications/${medicationId}/`, { method: "DELETE" });
 
-/**
- * Turn the scan's drafts into Review rows.
- *
- * Every row is re-checked by the SAME resolver the manual flow uses (one batch call, the backend allows 30), so the Review
- * screen gets the full, honest resolver answer (match type, confidence, source, candidates). Nothing is guessed here:
- * if the resolver cannot be reached the rows come back as "error" and each one offers its own Retry.
- */
-export async function draftsToRows(drafts: ScanDraft[]): Promise<DraftRow[]> {
-  const base = drafts.map((d, i) => ({
-    id: i + 1,
+/** Re-read a single typed medicine through the resolver (used by the inline "Check" on the Review screen). */
+export async function resolveRow(row: DraftRow): Promise<ResolveResult | null> {
+  const text = (row.rawText || row.text || "").trim();
+  if (!text) return null;
+  const { results } = await resolveMedications([{ name: text, strength: row.strength.trim() || undefined }]);
+  return results[0] ?? null;
+}
+
+/** A scan draft -> a Review-screen row. Brand text is the editable name; the backend's resolution hint carries the match info. */
+export function draftToRow(d: ScanDraft): DraftRow {
+  const hint = d.resolution;
+  const isUnknown = d.resolution_status === "unresolved";
+  // "generic" is the generic name the resolver matched to; show it as a linked (read-only) name when present.
+  const generic = hint?.generic;
+  const genericName = !isUnknown && (d.generic_name || generic) ? (d.generic_name || generic) : undefined;
+  const base = {
+    id: `m-${d.id}`,
     medicationId: d.id,
-    // The resolver gets the medicine NAME as written (the whole line, if there is no separate name).
-    rawText: (d.brand_name || d.raw_text).trim(),
+    source: (d.source === "scan" ? "scanned" : "manual") as "manual" | "scanned",
+    text: d.brand_name || d.raw_text,
+    rawText: d.brand_name || d.raw_text,
     strength: d.strength,
     frequency: d.frequency,
-  }));
-
-  let results: ResolveResult[] | null = null;
-  try {
-    const res = await resolveMedications(base.map((b) => ({ name: b.rawText, strength: b.strength || undefined })));
-    if (Array.isArray(res.results) && res.results.length === base.length) results = res.results;
-  } catch {
-    results = null;
+    drugId: d.drug ?? undefined,
+    confirmed: d.confirmed_by_user,
+    genericName,
+    matchType: isUnknown ? undefined : hint?.match_type,
+    confidence: typeof hint?.confidence === "number" ? hint.confidence : undefined,
+    suggestions: isUnknown && Array.isArray(hint?.candidates) ? hint.candidates : undefined,
+  };
+  if (genericName) {
+    return {
+      ...base,
+      result: {
+        status: "resolved",
+        input: base.rawText,
+        generic: genericName,
+        confidence: typeof base.confidence === "number" ? base.confidence : 1,
+        verified: false,
+        source: "scan",
+        match_type: ((base.matchType as "exact" | "generic" | "fuzzy" | undefined) ?? "exact"),
+        matched_name: base.rawText,
+        strength: base.strength,
+        strength_matched: true,
+        aliases: [],
+      },
+    };
   }
-
-  return base.map(
-    (b, i): DraftRow => ({
-      ...b,
-      confirmed: false,
-      result: results ? results[i] : "error",
-    }),
-  );
+  return {
+    ...base,
+    result: {
+      status: "unresolved",
+      input: base.rawText,
+      reason: base.suggestions && base.suggestions.length > 0 ? "ambiguous" : "no_match",
+      candidates: base.suggestions,
+    },
+  };
 }
+
+export function draftsToRows(drafts: ScanDraft[]): DraftRow[] {
+  return drafts.map(draftToRow);
+}
+
+
+
+
+
+
+
+
+

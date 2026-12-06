@@ -50,7 +50,11 @@ def execute_scan(scan_id: int) -> str:
             return "failed"
         with scan.image.open("rb") as handle:
             data = handle.read()
-        result = prescription.extract_from_image(data, scan.content_type or "image/jpeg")
+        # `mode` is passed only for a non-default scan, so the prescription path calls the extractor exactly as before.
+        # SEAM (roadmap section 5): the keyword name `mode` and the value "strip" are the roadmap's default guess;
+        # the Lead's prescription.py must accept them (reconciled on merge day).
+        extra = {} if scan.mode == "prescription" else {"mode": scan.mode}
+        result = prescription.extract_from_image(data, scan.content_type or "image/jpeg", **extra)
         if not services.store_extraction(scan, result):
             return "skipped"  # the scan was failed by the stuck-scan sweeper while the model was working
         return "extracted"

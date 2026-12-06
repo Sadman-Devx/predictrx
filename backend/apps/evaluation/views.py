@@ -2,13 +2,14 @@ from django.db import transaction
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit import services as audit
 from core.permissions import IsAdminRole
 
-from . import dashboard, services
+from . import dashboard, public_summary, services
 from .models import EvalRun
 from .serializers import EvalRunSerializer, EvalStartResponseSerializer, EvalStartSerializer
 
@@ -65,3 +66,18 @@ class EvalDashboardView(APIView):
     @extend_schema(tags=["Evaluation"], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         return Response(dashboard.build_dashboard())
+
+
+class EvalPublicSummaryView(APIView):
+    """GET /api/eval/summary/ — the public, read-only evaluation summary for the Trust Center. No login needed.
+
+    Same recorded runs as the admin dashboard, but aggregate only: no per-case list for either split, no run history,
+    no patient data. Every rate keeps its n and 95% interval, and the honesty caveats travel with the numbers.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []  # public endpoint: a stale/invalid token header must not cause a 401
+
+    @extend_schema(tags=["Evaluation"], responses=OpenApiTypes.OBJECT)
+    def get(self, request):
+        return Response(public_summary.build_public_summary())

@@ -1,4 +1,4 @@
-import { ApiRequestError } from "./api";
+﻿import { ApiRequestError } from "./api";
 
 /** Flattens DRF error details ({"password": ["..."], "email": ["..."]}) into a list of readable reasons. */
 export function collectReasons(details: unknown): string[] {
@@ -11,7 +11,8 @@ export function collectReasons(details: unknown): string[] {
 /** The backend's own reasons for a 400 (weak password, wrong current password, ...), or [] for anything else. */
 export function reasonsOf(err: unknown): string[] {
   if (err instanceof ApiRequestError && err.status === 400) {
-    return [...new Set(collectReasons(err.body?.error?.details))];
+    return [...new Set(collectReasons((err.body as any)?.error?.details))];
   }
   return [];
 }
+

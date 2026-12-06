@@ -238,7 +238,7 @@ class SocialLoginView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         try:
-            user = social.login_with_provider(provider, data, data["preferred_language"])
+            user = social.login_with_provider(provider, data, data["preferred_language"], role=data["role"])
         except social.SocialAuthError as exc:
             return Response({"error": {"code": exc.code, "message": exc.message, "details": None}}, status=exc.status)
         refresh = RefreshToken.for_user(user)

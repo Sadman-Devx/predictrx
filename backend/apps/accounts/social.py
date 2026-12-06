@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from django.conf import settings
 
 from .models import User
-from .services import LANGUAGES
+from .services import LANGUAGES, REGISTERABLE_ROLES
 
 log = logging.getLogger(__name__)
 
@@ -109,13 +109,19 @@ def _linkedin(data: dict) -> Profile:
 _VERIFIERS = {"google": _google, "facebook": _facebook, "linkedin": _linkedin}
 
 
-def login_with_provider(provider: str, data: dict, preferred_language: str = "bn") -> User:
-    """Verify the credential and return the matching user (creating a doctor account on first sign-in)."""
+def login_with_provider(provider: str, data: dict, preferred_language: str = "bn", role: str = "doctor") -> User:
+    """Verify the credential and return the matching user (creating an account with `role` on first sign-in).
+
+    `role` only applies to a NEW account; an existing account keeps the role it has. A family account needs an email
+    address the provider itself verified (roadmap #12): Facebook's are not trusted, so it cannot create or open one.
+    """
+    if role not in REGISTERABLE_ROLES:  # the serializer already checks this; defence in depth
+        raise SocialAuthError("invalid_role", "This role cannot be used to sign up.", 400)
     profile = _VERIFIERS[provider](data)
     email = profile.email.strip().lower()
     # Google and LinkedIn only return emails the provider itself verified (checked above); Facebook's are not trusted.
     verified = provider in ("google", "linkedin")
-    user = User.objects.filter(email__iexact=email).first()
+    user = User.objects.find_by_email(email)
     if user is not None:
         if not user.is_active:
             raise SocialAuthError("account_disabled", "This account is disabled.", 403)
@@ -124,10 +130,15 @@ def login_with_provider(provider: str, data: dict, preferred_language: str = "bn
         if verified and not user.email_verified:
             user.email_verified = True
             user.save(update_fields=["email_verified"])
+        if user.role == "family" and not user.email_verified:
+            raise SocialAuthError("email_not_verified", "Please verify your email address first.", 403)
         return user
     if not settings.SOCIAL_AUTO_CREATE:
         raise SocialAuthError("account_not_found", "No account exists for this email. Please register first.", 403)
+    if role == "family" and not verified:
+        raise SocialAuthError("email_not_verified",
+                              "A family account needs an email address that the provider has verified.", 403)
     lang = preferred_language if preferred_language in LANGUAGES else "bn"
-    return User.objects.create_user(email=email, password=None, role="doctor",  # unusable password
+    return User.objects.create_user(email=email, password=None, role=role,  # unusable password
                                     display_name=profile.name[:150], preferred_language=lang,
                                     email_verified=verified)
