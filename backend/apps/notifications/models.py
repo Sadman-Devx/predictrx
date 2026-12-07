@@ -9,7 +9,11 @@ class Notification(models.Model):
         ("scan_failed", "Prescription scan failed"),
         ("analysis_ready", "Analysis finished"),
         ("analysis_failed", "Analysis failed"),
+        # Recipient = a FAMILY user (never the clinician). Created only for a usable, opted-in FamilyLink.
+        ("family_attention", "Family: a finished analysis needs attention"),
+        ("family_notice", "Family: a finished analysis has a notice"),
     ]
+    FAMILY_EVENTS = ("family_attention", "family_notice")
 
     recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications")
     event = models.CharField(max_length=20, choices=EVENTS)
@@ -33,7 +37,11 @@ class Notification(models.Model):
             models.CheckConstraint(
                 condition=(
                     Q(event__in=["scan_ready", "scan_failed"], scan__isnull=False, analysis_run__isnull=True)
-                    | Q(event__in=["analysis_ready", "analysis_failed"], scan__isnull=True, analysis_run__isnull=False)
+                    | Q(
+                        event__in=["analysis_ready", "analysis_failed", "family_attention", "family_notice"],
+                        scan__isnull=True,
+                        analysis_run__isnull=False,
+                    )
                 ),
                 name="notification_target_matches_event",
             )

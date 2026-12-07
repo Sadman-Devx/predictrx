@@ -18,7 +18,7 @@ class CustomUserAdmin(DjangoUserAdmin, BaseModelAdmin):
     list_filter = ("role", "is_active", "email_verified")
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        ("Profile", {"fields": ("display_name", "role", "preferred_language", "email_verified")}),
+        ("Profile", {"fields": ("display_name", "role", "preferred_language", "timezone", "email_verified")}),
         ("Permissions", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
     )
     add_fieldsets = ((None, {"classes": ("wide",), "fields": ("email", "role", "password1", "password2")}),)

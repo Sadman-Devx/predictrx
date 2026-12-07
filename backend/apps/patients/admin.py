@@ -145,8 +145,8 @@ class ConsentAdmin(PatientDataAdminMixin, BaseModelAdmin):
 # ------------------------------------------------------------------------------------------------ family links
 @admin.register(FamilyLink)
 class FamilyLinkAdmin(PatientDataAdminMixin, BaseModelAdmin):
-    list_display = ("id", "patient", "family_user", "relationship", "access_badge", "consent_id")
-    list_filter = ("is_active",)
+    list_display = ("id", "patient", "family_user", "relationship", "access_badge", "notify_enabled", "consent_id")
+    list_filter = ("is_active", "notify_enabled")
     search_fields = ("patient__patient_code", "family_user__email")
     list_select_related = ("patient", "family_user", "consent")
     ordering = ("-id",)
