@@ -24,6 +24,7 @@ from rest_framework.exceptions import APIException, NotFound
 
 from apps.accounts.models import User
 from apps.clinical.models import Medication, PrescriptionScan
+from apps.drugs.duplicates import group_duplicates
 
 from .models import Consent, FamilyLink, Patient
 
@@ -151,6 +152,27 @@ def add_medication(patient, data: dict) -> Medication:
         resolution_status=resolution_status,
         source="manual",
     )
+
+
+def find_duplicates(patient: Patient) -> list[dict]:
+    """The same generic drug entered 2+ times in the patient's CURRENT medication list (one query).
+
+    Only rows that are really linked to a drug count: an unresolved row (including a scan draft that only has a fuzzy
+    "did you mean" hint) never forms a duplicate. Shape: see `apps.drugs.duplicates.group_duplicates`.
+    """
+    rows = Medication.objects.filter(patient=patient, drug__isnull=False).select_related("drug").order_by("id")
+    return group_duplicates(
+        {"medication_id": m.id, "drug_id": m.drug_id, "generic_name": m.drug.generic_name,
+         "name": m.brand_name or m.raw_text}
+        for m in rows
+    )
+
+
+def duplicate_hint(patient: Patient, medication: Medication) -> dict | None:
+    """The duplicate group the just-added medication belongs to, or None (also None while it has no drug link)."""
+    if medication.drug_id is None:
+        return None
+    return next((g for g in find_duplicates(patient) if g["drug_id"] == medication.drug_id), None)
 
 
 # ------------------------------------------------------------------------------------------------ consent

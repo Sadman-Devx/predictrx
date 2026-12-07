@@ -20,6 +20,12 @@ class IsDoctorOrPharmacist(HasRole):
     allowed_roles = ("doctor", "pharmacist")
 
 
+class IsClinicalStaff(HasRole):
+    """Pharmacist, doctor or admin. Never `family`. For tools that read no patient data (e.g. the counter check)."""
+
+    allowed_roles = ("doctor", "pharmacist", "admin")
+
+
 class IsAdminRole(HasRole):
     allowed_roles = ("admin",)
 

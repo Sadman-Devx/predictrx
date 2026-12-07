@@ -84,6 +84,16 @@ class GapSerializer(serializers.Serializer):
     reason = serializers.CharField()
 
 
+class DuplicateGroupSerializer(serializers.Serializer):
+    """The same generic drug entered 2+ times in a run (staff view, so the names as entered are included)."""
+
+    drug_id = serializers.IntegerField()
+    generic_name = serializers.CharField(allow_null=True)
+    count = serializers.IntegerField(min_value=2)
+    medication_ids = serializers.ListField(child=serializers.IntegerField())
+    entered_names = serializers.ListField(child=serializers.CharField())
+
+
 class DrugRefSerializer(serializers.ModelSerializer):
     class Meta:
         model = Drug
@@ -190,8 +200,8 @@ class AnalysisDetailSerializer(serializers.ModelSerializer):
     """GET /api/analysis/{id}/ — one shape for polling AND for the finished result.
 
     While the run is queued / running / failed, every clinical field is `null`: a partial run must never look final.
-    `findings`, `summary`, `medications`, `gaps`, `interaction_map` and `guardrail_violations` are filled only when
-    `status == completed`, and only when the view supplied a `result_context` (so the serializer can never trigger hidden queries).
+    `findings`, `summary`, `medications`, `gaps`, `duplicate_therapy`, `interaction_map` and `guardrail_violations` are
+    filled only when `status == completed`, and only when the view supplied a `result_context` (so the serializer can never trigger hidden queries).
     """
 
     run_id = serializers.IntegerField(source="id", read_only=True)
@@ -208,6 +218,7 @@ class AnalysisDetailSerializer(serializers.ModelSerializer):
     findings = serializers.SerializerMethodField()
     summary = serializers.SerializerMethodField()
     gaps = serializers.SerializerMethodField()
+    duplicate_therapy = serializers.SerializerMethodField()
     interaction_map = serializers.SerializerMethodField()
     guardrail_violations = serializers.SerializerMethodField()
 
@@ -215,7 +226,8 @@ class AnalysisDetailSerializer(serializers.ModelSerializer):
         model = AnalysisRun
         fields = ["run_id", "patient_id", "status", "is_final", "started_at", "finished_at", "medication_count",
                   "findings_count", "error_code", "progress", "current_step", "disclaimer_version", "disclaimer",
-                  "medications", "findings", "summary", "gaps", "interaction_map", "guardrail_violations"]
+                  "medications", "findings", "summary", "gaps", "interaction_map", "guardrail_violations",
+                  "duplicate_therapy"]  # additive: no existing field was renamed or removed
         read_only_fields = fields
 
     # ---- helpers
@@ -269,6 +281,11 @@ class AnalysisDetailSerializer(serializers.ModelSerializer):
     @extend_schema_field(GapSerializer(many=True, allow_null=True))
     def get_gaps(self, obj):
         return results.gap_list(obj) if self._ready(obj) else None
+
+    @extend_schema_field(DuplicateGroupSerializer(many=True, allow_null=True))
+    def get_duplicate_therapy(self, obj):
+        # Derived from the frozen snapshot at read time (no stored column), so old runs get it too.
+        return results.duplicate_groups(obj) if self._ready(obj) else None
 
     @extend_schema_field(InteractionMapSerializer(allow_null=True))
     def get_interaction_map(self, obj):

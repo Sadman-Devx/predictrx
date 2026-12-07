@@ -4,17 +4,27 @@ from django.db import IntegrityError
 from rest_framework import exceptions, serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from . import email_verification, password_reset, services
+from . import email_verification, password_reset, services, timezones
 from .models import User
 
 
 class MeSerializer(serializers.ModelSerializer):
     preferred_language = serializers.ChoiceField(choices=services.LANGUAGES)
+    # IANA name ("Asia/Dhaka"); blank = not chosen (the project time zone is used).
+    timezone = serializers.CharField(max_length=64, required=False, allow_blank=True)
 
     class Meta:
         model = User
-        fields = ["id", "email", "role", "display_name", "preferred_language", "email_verified"]
+        fields = ["id", "email", "role", "display_name", "preferred_language", "timezone", "email_verified"]
         read_only_fields = ["id", "email", "role", "email_verified"]
+
+    def validate_timezone(self, value: str) -> str:
+        value = (value or "").strip()
+        if value and not timezones.is_valid_timezone(value):
+            raise serializers.ValidationError(
+                "Use an IANA time zone name, for example Asia/Dhaka.", code="invalid_timezone"
+            )
+        return value
 
 
 class RegisterSerializer(serializers.Serializer):
