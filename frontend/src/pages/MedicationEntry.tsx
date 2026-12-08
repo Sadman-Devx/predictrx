@@ -3,8 +3,11 @@ import { useNavigate } from "react-router-dom";
 import { DrugAutocomplete } from "../components/medication/DrugAutocomplete";
 import { ResolutionDetail } from "../components/medication/ResolutionDetail";
 import { ResolveBadge } from "../components/medication/ResolveBadge";
+import "../styles/v3.css";
 import { PageHeader } from "../components/ui/PageHeader";
+import { StackIcon } from "../components/ui/DuplicateBadge";
 import { useI18n } from "../i18n";
+import { draftDrugId, duplicateGroups } from "../lib/duplicates";
 import { resolveMedications, type DrugSuggestion, type ResolveResult } from "../lib/drugs";
 import type { DraftRow, ReviewNavState } from "../review";
 
@@ -15,6 +18,8 @@ export default function MedicationEntry() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const [rows, setRows] = useState<Row[]>([]);
+  // F1.2: rows whose duplicate warning the person has already acknowledged with "Add anyway".
+  const [kept, setKept] = useState<Set<number>>(new Set());
   const nextId = useRef(1);
   const seq = useRef(new Map<number, number>()); // latest request number per row: a stale answer never overwrites a newer one
 
@@ -41,7 +46,27 @@ export default function MedicationEntry() {
     [resolve],
   );
 
+  function removeRow(id: number) {
+    seq.current.delete(id);
+    setKept((k) => {
+      const next = new Set(k);
+      next.delete(id);
+      return next;
+    });
+    setRows((rs) => rs.filter((x) => x.id !== id));
+  }
+
   const onPick = (s: DrugSuggestion) => add(s.name, s.strength || undefined);
+
+  // The same generic (drug_id) entered 2+ times. The first entry is the original; every later one carries the warning.
+  // Non-blocking: Continue stays available. A spelling guess (fuzzy, not yet confirmed) is never counted.
+  const groups = duplicateGroups(rows.map((r) => ({ id: r.id, drugId: draftDrugId({ ...r, rawText: r.typed, strength: r.strength ?? "", frequency: "", confirmed: false }) })));
+  const laterDuplicates = new Map<number, string>();
+  for (const ids of groups.values()) {
+    const first = rows.find((r) => r.id === ids[0]);
+    const res = first && typeof first.result === "object" && first.result.status === "resolved" ? first.result.generic : "";
+    for (const id of ids.slice(1)) laterDuplicates.set(Number(id), res);
+  }
 
   const pending = rows.some((r) => r.result === "loading");
   const canContinue = rows.length > 0 && !pending;
@@ -93,14 +118,28 @@ export default function MedicationEntry() {
                     <ResolutionDetail result={r.result} onPickCandidate={(c) => void resolve(r.id, c)} />
                   </>
                 )}
+
+                {laterDuplicates.has(r.id) && !kept.has(r.id) && (
+                  <div className="dup-warn" role="group" aria-label={t("dup.card.title")}>
+                    <p>
+                      <StackIcon /> {t("dup.warn.text", { name: r.typed, generic: laterDuplicates.get(r.id) || t("dup.card.noGeneric") })}
+                    </p>
+                    <div className="dup-warn-actions">
+                      <button type="button" className="btn secondary" onClick={() => setKept((k) => new Set(k).add(r.id))}>
+                        {t("dup.warn.addAnyway")}
+                      </button>
+                      <button type="button" className="btn secondary" onClick={() => removeRow(r.id)}>
+                        {t("dup.warn.remove")}
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {laterDuplicates.has(r.id) && kept.has(r.id) && <span className="muted small" role="status">{t("dup.warn.kept")}</span>}
               </div>
               <button
                 type="button"
                 className="btn secondary"
-                onClick={() => {
-                  seq.current.delete(r.id);
-                  setRows((rs) => rs.filter((x) => x.id !== r.id));
-                }}
+                onClick={() => removeRow(r.id)}
                 aria-label={`${t("med.remove")}: ${r.typed}`}
               >
                 {t("med.remove")}

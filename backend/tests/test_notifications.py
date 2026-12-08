@@ -89,7 +89,11 @@ def test_notification_api_is_owner_scoped_and_marks_items_read(
     assert auth_client(doctor).post(f"/api/notifications/{other.id}/read/", {}, format="json").status_code == 404
 
     family_client = auth_client(make_user("family"))
-    assert family_client.get("/api/notifications/").status_code == 403
+    # A family user may open the inbox, but sees only their own family alerts (none here) — never a clinician's events.
+    family_response = family_client.get("/api/notifications/")
+    assert family_response.status_code == 200
+    assert family_response.json() == {"unread_count": 0, "results": []}
+    assert family_client.post(f"/api/notifications/{own.id}/read/", {}, format="json").status_code == 404
     assert api_client.get("/api/notifications/").status_code == 401
 
 

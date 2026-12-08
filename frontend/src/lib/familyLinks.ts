@@ -8,6 +8,7 @@ import { api, ApiRequestError } from "./api";
  *   GET    /api/patients/{id}/family/        -> { count, next, previous, results: [FamilyLinkRow] }
  *   POST   /api/patients/{id}/family/        body { email, relationship, display_name?, consent_id? } -> 201 FamilyLinkRow + invited
  *   DELETE /api/patients/{id}/family/{link}/ -> 204 (switches access off; the row stays as history)
+ *   PATCH  /api/patients/{id}/family/{link}/ body { notify_enabled } -> FamilyLinkRow (alert email on / off)
  */
 export interface FamilyLinkRow {
   id: number;
@@ -20,6 +21,10 @@ export interface FamilyLinkRow {
   is_active: boolean;
   /** True only while the link is on AND the family-view consent it rests on is still active. */
   access_active: boolean;
+  /** The alert email is switched on for this person (default off). */
+  notify_enabled: boolean;
+  /** When the newest alert was CREATED for this person and patient; null = none yet. Not proof of delivery. */
+  last_alert_at: string | null;
 }
 
 export interface FamilyLinkInput {
@@ -61,6 +66,8 @@ export function parseFamilyLink(item: unknown): FamilyLinkRow | null {
     consent_id: id(item.consent_id),
     is_active: item.is_active === true,
     access_active: item.access_active === true,
+    notify_enabled: item.notify_enabled === true,
+    last_alert_at: str(item.last_alert_at) || null,
   };
 }
 
@@ -88,6 +95,15 @@ export async function inviteFamilyMember(patientId: number, input: FamilyLinkInp
     link: parseFamilyLink(res),
     invited: isObject(res) && res.invited === true,
   };
+}
+
+/** PATCH /api/patients/{id}/family/{link}/ — switch the alert email of one family member on or off. */
+export async function setFamilyNotify(patientId: number, linkId: number, enabled: boolean): Promise<FamilyLinkRow | null> {
+  const res = await api<unknown>(`/patients/${patientId}/family/${linkId}/`, {
+    method: "PATCH",
+    body: JSON.stringify({ notify_enabled: enabled }),
+  });
+  return parseFamilyLink(res);
 }
 
 export async function unlinkFamilyMember(patientId: number, linkId: number): Promise<void> {

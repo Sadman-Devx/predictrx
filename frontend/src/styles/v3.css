@@ -1,0 +1,116 @@
+/* ===== duplicate medicines (F1), pharmacy counter (F2), family alerts (F3). Tokens only, no raw colours. ===== */
+
+/* ---------- F1: duplicate badge, card, inline warning ---------- */
+.dup-badge {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  padding: 2px 10px; border-radius: var(--radius-control);
+  border: 1px solid var(--sev-moderate); background: var(--sev-moderate-soft); color: var(--sev-moderate-text);
+  font-size: var(--fs-badge); font-weight: 600; white-space: nowrap;
+}
+
+.dup-card { display: grid; gap: var(--space-3); border-left: 4px solid var(--sev-moderate); }
+.dup-card > p { margin: 0; }
+.dup-card-title { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--fs-section); }
+.dup-groups { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.dup-group {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3);
+  padding: var(--space-3); border: 1px solid var(--border-soft); border-radius: var(--radius-inner); background: var(--surface);
+}
+.dup-group-label { flex-basis: 100%; }
+.dup-chips { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+/* chip = rounded rectangle with a dashed edge; generic = solid pill: two different SHAPES */
+.dup-chip { padding: 4px 12px; border-radius: var(--radius-inner); border: 1px dashed var(--border-strong); background: var(--surface); overflow-wrap: anywhere; }
+.dup-merge { color: var(--ink-muted); flex: none; }
+.dup-generic { padding: 4px 14px; border-radius: var(--radius-pill); border: 2px solid var(--primary); background: var(--primary-soft); font-weight: 700; overflow-wrap: anywhere; }
+
+.dup-warn {
+  display: grid; gap: var(--space-2); justify-items: start; margin-top: var(--space-2);
+  padding: var(--space-3); border: 1px dashed var(--sev-moderate); border-radius: var(--radius-inner); background: var(--sev-moderate-soft);
+}
+.dup-warn p { margin: 0; color: var(--sev-moderate-text); font-weight: 600; }
+.dup-warn-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* interaction map: ×N badge on a node (rect + text, not colour only) */
+.interaction-map-node-dup rect { fill: var(--sev-moderate-soft); stroke: var(--sev-moderate); stroke-width: 1.5; }
+.interaction-map-node-dup text { fill: var(--sev-moderate-text); font-size: 12px; font-weight: 700; }
+
+/* ---------- F2: pharmacy counter ---------- */
+.qc-counter { --qc-size: 1.25rem; }
+.qc-counter .ac-input { font-size: 1.5rem; min-height: 56px; }
+.qc-counter .btn { font-size: 1.125rem; min-height: 52px; }
+.qc-counter .med-row strong { font-size: 1.25rem; }
+.qc-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-4); }
+.qc-nodata { display: inline-flex; align-items: center; gap: var(--space-2); padding: 4px 12px; border-radius: var(--radius-pill); border: 2px solid var(--primary); background: var(--primary-soft); color: var(--ink); font-weight: 700; }
+.qc-idle { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 2px solid var(--sev-moderate); border-radius: var(--radius-inner); background: var(--sev-moderate-soft); }
+.qc-idle p { margin: 0; font-weight: 600; }
+.qc-cleared { margin-top: var(--space-3); }
+.qc-entered { color: var(--ink-muted); }
+.qc-slip { display: none; }
+
+.my-counter { display: grid; gap: var(--space-3); }
+.my-counter h2, .my-counter p { margin: 0; }
+.my-counter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); margin: 0; }
+.my-counter-grid div { padding: var(--space-3); border: 1px solid var(--border-soft); border-radius: var(--radius-inner); background: var(--surface); }
+.my-counter-grid dt { color: var(--ink-muted); font-size: var(--fs-small); }
+.my-counter-grid dd { margin: 0; font-size: var(--fs-section); font-weight: 700; }
+
+/* print slip: only the slip is printed, black on white, generic names + findings, no dose */
+@media print {
+  body.qc-printing * { visibility: hidden !important; }
+  body.qc-printing .qc-slip, body.qc-printing .qc-slip * { visibility: visible !important; }
+  body.qc-printing .qc-slip { display: block !important; position: absolute; inset: 0 auto auto 0; width: 100%; padding: 12mm; color: #000; background: #fff; font-size: 12pt; }
+  .qc-slip h1 { font-size: 16pt; margin: 0 0 4mm; }
+  .qc-slip h2 { font-size: 12pt; margin: 5mm 0 2mm; }
+  .qc-slip ul { margin: 0; padding-left: 5mm; }
+  .qc-slip li { margin-bottom: 1.5mm; }
+  .qc-slip .qc-slip-foot { margin-top: 8mm; padding-top: 3mm; border-top: 1px solid #000; font-size: 10pt; }
+}
+
+/* ---------- F3: family ---------- */
+.fam-item-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.fam-chip { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px 10px; border-radius: var(--radius-control); border: 1px solid var(--border-strong); font-size: var(--fs-badge); font-weight: 600; background: var(--surface); }
+.fam-needs { border-left: 4px solid var(--sev-major); background: var(--sev-major-soft); }
+.fam-needs-chip { border-color: var(--sev-major); background: var(--sev-major-soft); }
+.fam-new { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-badge); font-weight: 700; }
+.fam-new::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
+.fam-mute { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap); }
+.fam-mute input { width: 20px; height: 20px; }
+
+.fam-timeline { display: grid; gap: var(--space-2); }
+.fam-timeline h2, .fam-timeline p { margin: 0; }
+.fam-spark { display: block; width: 100%; max-width: 480px; height: auto; overflow: visible; }
+.fam-spark-line { fill: none; stroke: var(--border-strong); stroke-width: 2; }
+.fam-spark-point { cursor: default; outline: none; }
+.fam-spark-point:focus-visible .fam-spark-hit { stroke: var(--primary); stroke-width: 3; }
+.fam-spark-hit { fill: transparent; stroke: transparent; }
+.fam-spark-tip { fill: var(--ink); font-size: 12px; opacity: 0; pointer-events: none; }
+.fam-spark-point:hover .fam-spark-tip, .fam-spark-point:focus .fam-spark-tip { opacity: 1; }
+.fam-spark-major { color: var(--sev-major); } .fam-spark-moderate { color: var(--sev-moderate); }
+.fam-spark-minor { color: var(--sev-minor); } .fam-spark-unknown { color: var(--sev-unknown); }
+.fam-spark-point > :not(.fam-spark-hit):not(.fam-spark-tip) { fill: currentColor; stroke: currentColor; }
+.fam-notices { display: grid; gap: var(--space-2); margin-top: var(--space-4); }
+.fam-notices h2 { margin: 0; font-size: var(--fs-body); }
+.fam-timeline, .fam-meds-card { margin-top: var(--space-4); }
+.fam-notices ul { margin: 0; padding-left: var(--space-5); }
+.fam-times { display: grid; gap: var(--space-1); }
+.fam-times p { margin: 0; }
+
+.fl-row .fam-notify { grid-column: 1 / -1; }
+.fam-notify { display: grid; gap: var(--space-2); padding-top: var(--space-2); border-top: 1px dashed var(--border-strong); }
+.fam-notify p { margin: 0; }
+.fam-notify label { display: flex; align-items: flex-start; gap: var(--space-2); min-height: var(--tap); }
+.fam-notify input[type="checkbox"] { width: 20px; height: 20px; margin-top: 2px; }
+
+/* Dhaka -> London pulse strip. A dot travels along the line; with reduced motion it simply sits in the middle. */
+.pulse-strip { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-3); color: var(--ink-muted); font-size: var(--fs-small); }
+.pulse-track { position: relative; flex: 1; height: 24px; }
+.pulse-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed var(--border-strong); }
+.pulse-dot { position: absolute; top: 50%; left: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft); }
+@media (prefers-reduced-motion: no-preference) {
+  .pulse-dot { left: 0; animation: pulse-travel 4s ease-in-out infinite; }
+  @keyframes pulse-travel {
+    0% { left: 0; opacity: 0.4; }
+    50% { opacity: 1; }
+    100% { left: calc(100% - 14px); opacity: 0.4; }
+  }
+}

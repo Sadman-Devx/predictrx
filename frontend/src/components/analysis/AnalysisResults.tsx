@@ -6,6 +6,7 @@ import { pickSummary, severityCounts, sortFindings, verificationCounts } from ".
 import type { AgentTraceStep, AnalysisRunStatus, TimelineStage } from "../../lib/types";
 import { StatusPill } from "../ui/StatusPill";
 import { Tabs } from "../ui/Tabs";
+import { DuplicateCard } from "./DuplicateCard";
 import { FindingCard } from "./FindingCard";
 import { InteractionNetworkMap } from "./InteractionNetworkMap";
 import { PatientCardView } from "./PatientCardView";
@@ -111,6 +112,9 @@ export function AnalysisResults({ run, trace, traceKnown, timeline }: Props) {
       </div>
 
       {run.interaction_map && <InteractionNetworkMap map={run.interaction_map} />}
+
+      {/* Same generic entered more than once: shown even when there is no interaction finding at all. */}
+      {(run.duplicate_therapy ?? []).length > 0 && <DuplicateCard groups={run.duplicate_therapy ?? []} />}
 
       {gaps.length > 0 && (
         <div className="card notice" role="note">

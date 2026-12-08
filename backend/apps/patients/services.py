@@ -339,3 +339,15 @@ def unlink_family_member(patient: Patient, link_id: int) -> FamilyLink:
         link.is_active = False
         link.save(update_fields=["is_active"])
     return link
+
+
+def set_family_notify(patient: Patient, link_id: int, enabled: bool) -> FamilyLink:
+    """Turn the alert e-mail of one link on or off. Never widens access: alerts still need a usable link when created
+    and when sent."""
+    link = patient.family_links.select_for_update().select_related("family_user", "consent").filter(pk=link_id).first()
+    if link is None:
+        raise NotFound()
+    if link.notify_enabled != enabled:
+        link.notify_enabled = enabled
+        link.save(update_fields=["notify_enabled"])
+    return link

@@ -45,3 +45,17 @@ class CounterSummaryView(APIView):
         response = Response(summary.build_summary(query.validated_data["days"]))
         response["Cache-Control"] = "no-store"
         return response
+
+
+class CounterMySummaryView(APIView):
+    """GET /api/counter/my-summary/?days=30 — the signed-in pharmacist / doctor's own counter numbers (counts only)."""
+
+    permission_classes = [IsClinicalStaff]
+
+    @extend_schema(tags=["Counter"], parameters=[CounterSummaryQuerySerializer], responses=OpenApiTypes.OBJECT)
+    def get(self, request):
+        query = CounterSummaryQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        response = Response(summary.build_my_summary(request.user, query.validated_data["days"]))
+        response["Cache-Control"] = "private, no-store"
+        return response
