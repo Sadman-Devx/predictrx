@@ -4,12 +4,14 @@ import { ConsentPanel } from "../components/patient/ConsentPanel";
 import { FamilyLinksPanel } from "../components/patient/FamilyLinksPanel";
 import { MedicationForm } from "../components/patient/MedicationForm";
 import { PatientSafetyHistory } from "../components/patient/PatientSafetyHistory";
+import { DuplicateBadge } from "../components/ui/DuplicateBadge";
 import { Icon } from "../components/ui/Icon";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StatusPill, type Tone } from "../components/ui/StatusPill";
 import { useI18n, type MessageKey } from "../i18n";
 import { ApiRequestError } from "../lib/api";
 import { getPatient, listMedications } from "../lib/clinical";
+import { duplicateCountByRow } from "../lib/duplicates";
 import type { Medication, Patient, ResolutionStatus } from "../lib/types";
 
 const STATUS: Record<ResolutionStatus, { key: MessageKey; tone: Tone }> = {
@@ -77,6 +79,8 @@ export default function PatientDetail() {
     );
   }
 
+  // F1.3: same generic (same drug_id) more than once in this patient's list. Rows without a drug link never count.
+  const dupCounts = duplicateCountByRow(meds.map((m) => ({ id: m.id, drugId: m.drug_id })));
   const year = new Date().getFullYear();
   const w = patient.weight_kg !== null && patient.weight_kg !== "" ? Number(patient.weight_kg) : NaN;
   const facts = [
@@ -124,7 +128,10 @@ export default function PatientDetail() {
                 {meds.map((m) => (
                   <tr key={m.id}>
                     <th scope="row">{m.raw_text}</th>
-                    <td>{m.generic_name ?? "—"}</td>
+                    <td>
+                      {m.generic_name ?? "—"}
+                      {(dupCounts.get(m.id) ?? 0) > 1 && <> <DuplicateBadge count={dupCounts.get(m.id) ?? 0} /></>}
+                    </td>
                     <td>{m.strength || "—"}</td>
                     <td>{m.frequency || "—"}</td>
                     <td>

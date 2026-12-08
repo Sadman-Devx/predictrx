@@ -5,8 +5,10 @@ import { Icon } from "../components/ui/Icon";
 import { useI18n, type MessageKey } from "../i18n";
 import { formatWhen } from "../lib/format";
 import { getDashboardSummary } from "../lib/dashboard";
+import { getMyCounterStats, type MyCounterStats } from "../lib/quickCheck";
 import type { DashboardActivityType, DashboardSummary } from "../lib/types";
 import "../styles/dashboard.css";
+import "../styles/v3.css";
 
 const ACTIVITY_LABELS: Record<DashboardActivityType, MessageKey> = {
   analysis_run: "dashboard.activity.analysisRun",
@@ -23,6 +25,9 @@ export default function Dashboard() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  // F2.5: a pharmacist's OWN counter numbers (counts only; no medicine names are kept anywhere).
+  const [counter, setCounter] = useState<MyCounterStats | null>(null);
+  const [counterFailed, setCounterFailed] = useState(false);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -41,6 +46,18 @@ export default function Dashboard() {
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
+
+  useEffect(() => {
+    if (user?.role !== "pharmacist") return;
+    const controller = new AbortController();
+    setCounterFailed(false);
+    getMyCounterStats(30, controller.signal)
+      .then((stats) => setCounter(stats))
+      .catch(() => {
+        if (!controller.signal.aborted) setCounterFailed(true);
+      });
+    return () => controller.abort();
+  }, [user?.role]);
 
   const locale = lang === "bn" ? "bn-BD" : "en-GB";
   const number = new Intl.NumberFormat(locale);
@@ -109,6 +126,24 @@ export default function Dashboard() {
               </>
             )}
           </div>
+
+          {user?.role === "pharmacist" && (counter || counterFailed) && (
+            <section className="card my-counter" aria-labelledby="my-counter-title">
+              <h2 id="my-counter-title">{t("dashboard.counter.title")}</h2>
+              <p className="muted small">{t("dashboard.counter.hint")}</p>
+              {counterFailed && !counter && <p className="alert" role="alert">{t("dashboard.counter.error")}</p>}
+              {counter && (
+                <dl className="my-counter-grid">
+                  <div><dt>{t("dashboard.counter.today")}</dt><dd>{number.format(counter.checks_today)}</dd></div>
+                  <div><dt>{t("dashboard.counter.period", { days: counter.period_days })}</dt><dd>{number.format(counter.checks)}</dd></div>
+                  <div><dt>{t("dashboard.counter.pairs")}</dt><dd>{number.format(counter.checks_with_pairs_found)}</dd></div>
+                  <div><dt>{t("dashboard.counter.dup")}</dt><dd>{number.format(counter.checks_with_duplicate)}</dd></div>
+                  <div><dt>{t("dashboard.counter.noRecord")}</dt><dd>{number.format(counter.checks_no_record)}</dd></div>
+                </dl>
+              )}
+              <Link to="/quick-check" className="btn secondary">{t("dashboard.counter.open")}</Link>
+            </section>
+          )}
 
           <div className="dashboard-panels">
             <section className="card dashboard-panel" aria-labelledby="dashboard-patients-title">

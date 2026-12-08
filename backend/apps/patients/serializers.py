@@ -224,19 +224,42 @@ class FamilyLinkSerializer(serializers.ModelSerializer):
     family_display_name = serializers.CharField(source="family_user.display_name", read_only=True)
     consent_id = serializers.IntegerField(read_only=True)
     access_active = serializers.SerializerMethodField()
+    last_alert_at = serializers.SerializerMethodField()
 
     class Meta:
         model = FamilyLink
         fields = [
             "id", "family_user_id", "family_email", "family_display_name", "relationship",
-            "consent_id", "is_active", "access_active", "notify_enabled",
+            "consent_id", "is_active", "access_active", "notify_enabled", "last_alert_at",
         ]
         read_only_fields = fields
+
+    def get_last_alert_at(self, obj):
+        """When the newest family alert was CREATED for this member and patient (null = none yet). It is the alert
+        record, not proof that the e-mail reached the inbox."""
+        from apps.notifications.models import Notification
+
+        return (
+            Notification.objects.filter(
+                recipient_id=obj.family_user_id,
+                event__in=Notification.FAMILY_EVENTS,
+                analysis_run__patient_id=obj.patient_id,
+            )
+            .order_by("-created_at")
+            .values_list("created_at", flat=True)
+            .first()
+        )
 
     def get_access_active(self, obj) -> bool:
         """True only while the link is on AND the family_view consent it rests on is still active."""
         consent = obj.consent
         return bool(obj.is_active and consent.revoked_at is None and consent.scope == services.FAMILY_SCOPE)
+
+
+class FamilyLinkUpdateSerializer(serializers.Serializer):
+    """PATCH /api/patients/{id}/family/{id}/. Only the alert-email opt-in can change (default off)."""
+
+    notify_enabled = serializers.BooleanField()
 
 
 class FamilyLinkCreatedSerializer(FamilyLinkSerializer):

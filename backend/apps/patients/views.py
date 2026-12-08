@@ -25,6 +25,7 @@ from .serializers import (
     FamilyLinkCreateSerializer,
     FamilyLinkListSerializer,
     FamilyLinkSerializer,
+    FamilyLinkUpdateSerializer,
     MedicationCreatedSerializer,
     MedicationSerializer,
     PatientAnalysisHistorySerializer,
@@ -347,3 +348,15 @@ class FamilyLinkDetailView(APIView):
             audit.record(request, audit.FAMILY_LINK, patient=patient, obj=link, op="unlink",
                          family_user_id=link.family_user_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(tags=["Family"], request=FamilyLinkUpdateSerializer, responses=FamilyLinkSerializer)
+    def patch(self, request, patient_pk, pk):
+        serializer = FamilyLinkUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        enabled = serializer.validated_data["notify_enabled"]
+        with transaction.atomic():
+            patient = services.get_owned_patient(request.user, patient_pk, lock=True)
+            link = services.set_family_notify(patient, pk, enabled)
+            audit.record(request, audit.FAMILY_LINK, patient=patient, obj=link,
+                         op="notify_on" if enabled else "notify_off", family_user_id=link.family_user_id)
+        return Response(FamilyLinkSerializer(link).data)

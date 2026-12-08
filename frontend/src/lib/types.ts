@@ -58,7 +58,14 @@ export interface FollowUpTaskCreate {
 
 export type FollowUpTaskUpdate = Partial<Pick<FollowUpTask, "status" | "due_date">>;
 
-export type NotificationEvent = "scan_ready" | "scan_failed" | "analysis_ready" | "analysis_failed";
+export type NotificationEvent =
+  | "scan_ready"
+  | "scan_failed"
+  | "analysis_ready"
+  | "analysis_failed"
+  /** Family accounts only: a finished analysis of a shared patient needs attention / has a notice. */
+  | "family_attention"
+  | "family_notice";
 
 export interface NotificationItem {
   id: number;
@@ -83,6 +90,8 @@ export interface User {
   preferred_language: string;
   /** False until the emailed link was opened. */
   email_verified?: boolean;
+  /** IANA time zone the person chose (null / absent = the server default). */
+  timezone?: string | null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -200,6 +209,8 @@ export interface Medication {
   strength: string;
   frequency: string;
   resolution_status: ResolutionStatus;
+  /** The generic drug this row is linked to (null = not linked). Two rows with the same id are the same medicine. */
+  drug_id?: number | null;
   created_at: string;
 }
 
@@ -262,6 +273,16 @@ export interface SnapshotMedication {
   generic_name: string | null;
   resolution_status: string;
   source: string;
+}
+
+/** The same generic medicine entered 2+ times (GET /api/analysis/{id}/ `duplicate_therapy`; staff view). */
+export interface DuplicateGroup {
+  drug_id: number;
+  generic_name: string | null;
+  count: number;
+  medication_ids: number[];
+  /** Names exactly as entered (brand names, spellings). */
+  entered_names: string[];
 }
 
 /** A medicine the pipeline could not resolve: shown as "not checked", never hidden. */
@@ -329,6 +350,7 @@ export interface AnalysisRunStatus {
   summary?: DoctorSummary | null;
   gaps?: AnalysisGap[] | null;
   interaction_map?: InteractionMap | null;
+  duplicate_therapy?: DuplicateGroup[] | null;
   /** Names of guardrail checks that replaced or changed some text. Shown to the doctor, never hidden. */
   guardrail_violations?: string[] | null;
 }
