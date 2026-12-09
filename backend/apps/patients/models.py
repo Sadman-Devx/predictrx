@@ -37,6 +37,10 @@ class FamilyLink(models.Model):
     relationship = models.CharField(max_length=30)
     consent = models.ForeignKey(Consent, on_delete=models.PROTECT, related_name="family_links")
     is_active = models.BooleanField(default=True)
+    # Opt-in (default OFF): e-mail the family member a short, health-detail-free "there is an update" message after a
+    # new analysis of this patient completes. It never widens access: the link must still be usable (consent active,
+    # e-mail verified) at the moment the alert is created AND at the moment the e-mail is sent.
+    notify_enabled = models.BooleanField(default=False)
 
     class Meta:
         unique_together = [("patient", "family_user")]

@@ -2,6 +2,7 @@
 import { useI18n, type MessageKey } from "../i18n";
 import { rowState, type DraftRow, type RowState } from "../review";
 import { ResolveBadge } from "./medication/ResolveBadge";
+import { DuplicateBadge } from "./ui/DuplicateBadge";
 import { StatusPill, type Tone } from "./ui/StatusPill";
 
 const REASON: Record<string, MessageKey> = {
@@ -23,6 +24,8 @@ const STATUS: Record<RowState, { tone: Tone; label: MessageKey }> = {
 
 interface Props {
   row: DraftRow;
+  /** Number of rows that are the same generic medicine as this one (undefined / 1 = not a duplicate). */
+  duplicateCount?: number;
   onConfirm: (id: string | number) => void;
   onRemove: (id: string | number) => void;
   onSaveEdit: (id: string | number, v: { rawText: string; strength: string; frequency: string }) => void;
@@ -31,7 +34,7 @@ interface Props {
 }
 
 /** One editable medication in the review list: raw text as written, resolved generic, status, edit / remove. */
-export function ReviewRow({ row, onConfirm, onRemove, onSaveEdit, onPickCandidate, onRetry }: Props) {
+export function ReviewRow({ row, duplicateCount, onConfirm, onRemove, onSaveEdit, onPickCandidate, onRetry }: Props) {
   const { t } = useI18n();
   const uid = useId();
   const state = rowState(row);
@@ -91,6 +94,7 @@ export function ReviewRow({ row, onConfirm, onRemove, onSaveEdit, onPickCandidat
             <div className="review-head">
               <strong>{label}</strong>
               <StatusPill tone={tone}>{t(statusLabel)}</StatusPill>
+              {duplicateCount !== undefined && duplicateCount > 1 && <DuplicateBadge count={duplicateCount} />}
             </div>
 
             {row.frequency && (

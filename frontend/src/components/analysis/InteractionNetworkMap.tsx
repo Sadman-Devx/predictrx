@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import "../../styles/interaction-map.css";
+import "../../styles/v3.css";
 import { useI18n, type MessageKey } from "../../i18n";
 import type { InteractionMap as InteractionMapData, Severity, VerificationStatus } from "../../lib/types";
 
@@ -175,6 +176,13 @@ export function InteractionNetworkMap({ map }: { map: InteractionMapData }) {
                   <text className="interaction-map-node-detail" x={x + NODE_WIDTH / 2} y={y + 49} textAnchor="middle">
                     {details}
                   </text>
+                  {node.state === "matched" && node.medication_count > 1 && (
+                    <g className="interaction-map-node-dup">
+                      <title>{details}</title>
+                      <rect x={x + NODE_WIDTH - 40} y={y - 10} width="48" height="22" rx="6" />
+                      <text x={x + NODE_WIDTH - 16} y={y + 6} textAnchor="middle">{`×${number.format(node.medication_count)}`}</text>
+                    </g>
+                  )}
                 </g>
               );
             })}

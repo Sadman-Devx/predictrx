@@ -11,6 +11,22 @@ import "../styles/profile.css";
 
 type Status = { kind: "ok" | "error"; text: string } | null;
 
+const COMMON_ZONES = ["Asia/Dhaka", "Europe/London", "Asia/Dubai", "Asia/Riyadh", "Asia/Kuala_Lumpur", "Asia/Singapore", "America/New_York", "America/Toronto", "Europe/Rome", "Australia/Sydney"];
+
+/** IANA zone names this browser knows (the server accepts only real IANA names); a short list when the browser cannot list them. */
+function zoneOptions(current: string): string[] {
+  const listFn = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf;
+  let all: string[] = [];
+  try {
+    all = listFn ? listFn("timeZone") : [];
+  } catch {
+    all = [];
+  }
+  const set = new Set<string>([...COMMON_ZONES, ...all]);
+  if (current) set.add(current);
+  return [...set].sort((a, b) => a.localeCompare(b));
+}
+
 /** Route: /profile (every signed-in role). Account details, display name, resend verification, change password. */
 export default function Profile() {
   const { t } = useI18n();
@@ -22,6 +38,10 @@ export default function Profile() {
   const [nameStatus, setNameStatus] = useState<Status>(null);
 
   const [verifyStatus, setVerifyStatus] = useState<Status>(null);
+
+  const [zone, setZone] = useState(user?.timezone ?? "");
+  const [zoneBusy, setZoneBusy] = useState(false);
+  const [zoneStatus, setZoneStatus] = useState<Status>(null);
 
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -45,6 +65,22 @@ export default function Profile() {
       setNameStatus({ kind: "error", text: t("profile.saveError") });
     } finally {
       setNameBusy(false);
+    }
+  }
+
+  async function saveZone(e: FormEvent) {
+    e.preventDefault();
+    if (zoneBusy) return;
+    setZoneBusy(true);
+    setZoneStatus(null);
+    try {
+      const me = await api<User>("/auth/me/", { method: "PATCH", body: JSON.stringify({ timezone: zone }) });
+      updateUser(me);
+      setZoneStatus({ kind: "ok", text: t("profile.timezone.saved") });
+    } catch {
+      setZoneStatus({ kind: "error", text: t("profile.saveError") });
+    } finally {
+      setZoneBusy(false);
     }
   }
 
@@ -141,6 +177,24 @@ export default function Profile() {
           <button type="submit" className="btn" disabled={nameBusy}>{t(nameBusy ? "profile.saving" : "profile.save")}</button>
         </div>
         {nameStatus && <p className={`profile-msg ${nameStatus.kind}`} role="status">{nameStatus.text}</p>}
+      </form>
+
+      <form className="card profile-card" onSubmit={saveZone}>
+        <h2 className="profile-h">{t("profile.timezone.label")}</h2>
+        <p className="muted small" id="profile-tz-hint">{t("profile.timezone.hint")}</p>
+        <label className="profile-field">
+          <span>{t("profile.timezone.label")}</span>
+          <select value={zone} onChange={(e) => setZone(e.target.value)} aria-describedby="profile-tz-hint">
+            <option value="">{t("profile.timezone.default")}</option>
+            {zoneOptions(user.timezone ?? "").map((z) => (
+              <option key={z} value={z}>{z.replace(/_/g, " ")}</option>
+            ))}
+          </select>
+        </label>
+        <div className="profile-row">
+          <button type="submit" className="btn" disabled={zoneBusy}>{t(zoneBusy ? "profile.saving" : "profile.save")}</button>
+        </div>
+        {zoneStatus && <p className={`profile-msg ${zoneStatus.kind}`} role="status">{zoneStatus.text}</p>}
       </form>
 
       <form className="card profile-card" onSubmit={changePassword}>

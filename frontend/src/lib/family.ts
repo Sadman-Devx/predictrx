@@ -22,6 +22,25 @@ export interface FamilySummaryView extends FamilySummary {
   /** Fixed "talk to your doctor" sentence from the server. "" when the server did not send that language. */
   talk_bn: string;
   talk_en: string;
+  /** Fixed server notices, e.g. "the same medicine appears more than once". Names are generic names only. */
+  notices: FamilyNotice[];
+}
+
+export interface FamilyNotice {
+  kind: string;
+  /** Generic name, or null when the server did not show one. */
+  medicine: string | null;
+  message_bn: string;
+  message_en: string;
+}
+
+/** One finished analysis of a shared patient (no medicine names, no finding text). */
+export interface FamilyTimelinePoint {
+  /** Calendar day in the family member's own time zone, "YYYY-MM-DD" ("" when unknown). */
+  date: string;
+  occurred_at: string | null;
+  level: Severity;
+  needs_review: boolean;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -113,7 +132,42 @@ export function parseFamilySummary(body: unknown, fallbackId: number): FamilySum
     needs_review: alert.needs_review === true,
     talk_bn: str(body.talk_to_doctor_bn),
     talk_en: str(body.talk_to_doctor_en),
+    notices: noticesOf(body.notices),
   };
+}
+
+function noticesOf(value: unknown): FamilyNotice[] {
+  if (!Array.isArray(value)) return [];
+  const out: FamilyNotice[] = [];
+  for (const item of value) {
+    if (!isObject(item)) continue;
+    const bn = str(item.message_bn);
+    const en = str(item.message_en);
+    if (!bn && !en) continue;
+    out.push({ kind: str(item.kind), medicine: str(item.medicine) || null, message_bn: bn, message_en: en });
+  }
+  return out;
+}
+
+/** GET /api/family/patients/{id}/timeline/ — `{ results: [{ date, occurred_at, level, needs_review }] }`, newest first. */
+export function parseFamilyTimeline(body: unknown): FamilyTimelinePoint[] {
+  const list: unknown = isObject(body) ? body.results : null;
+  if (!Array.isArray(list)) return [];
+  const out: FamilyTimelinePoint[] = [];
+  for (const item of list) {
+    if (!isObject(item)) continue;
+    out.push({
+      date: str(item.date),
+      occurred_at: str(item.occurred_at) || null,
+      level: severityOf(item.level) ?? "unknown",
+      needs_review: item.needs_review === true,
+    });
+  }
+  return out;
+}
+
+export async function getFamilyTimeline(patientId: number, signal?: AbortSignal): Promise<FamilyTimelinePoint[]> {
+  return parseFamilyTimeline(await api<unknown>(`/family/patients/${patientId}/timeline/`, { signal }));
 }
 
 /** GET /api/family/patients/ — patients linked to the signed-in family user with an active consent. */

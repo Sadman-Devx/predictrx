@@ -108,6 +108,25 @@ class MedicationSerializer(serializers.ModelSerializer):
         return obj.drug.generic_name if obj.drug_id else None
 
 
+class DuplicateHintSerializer(serializers.Serializer):
+    """The same generic drug entered 2+ times in the patient's list (staff view: includes the names as entered)."""
+
+    drug_id = serializers.IntegerField()
+    generic_name = serializers.CharField(allow_null=True)
+    count = serializers.IntegerField(min_value=2)
+    medication_ids = serializers.ListField(child=serializers.IntegerField())
+    entered_names = serializers.ListField(child=serializers.CharField())
+
+
+class MedicationCreatedSerializer(MedicationSerializer):
+    """Response of POST /api/patients/{id}/medications/: the medication plus `duplicate_hint` (null = no duplicate)."""
+
+    duplicate_hint = DuplicateHintSerializer(allow_null=True, read_only=True)
+
+    class Meta(MedicationSerializer.Meta):
+        fields = MedicationSerializer.Meta.fields + ["duplicate_hint"]
+
+
 # ------------------------------------------------------------------------------------------------ consent
 class ConsentSerializer(serializers.ModelSerializer):
     is_active = serializers.BooleanField(read_only=True)
@@ -205,19 +224,42 @@ class FamilyLinkSerializer(serializers.ModelSerializer):
     family_display_name = serializers.CharField(source="family_user.display_name", read_only=True)
     consent_id = serializers.IntegerField(read_only=True)
     access_active = serializers.SerializerMethodField()
+    last_alert_at = serializers.SerializerMethodField()
 
     class Meta:
         model = FamilyLink
         fields = [
             "id", "family_user_id", "family_email", "family_display_name", "relationship",
-            "consent_id", "is_active", "access_active",
+            "consent_id", "is_active", "access_active", "notify_enabled", "last_alert_at",
         ]
         read_only_fields = fields
+
+    def get_last_alert_at(self, obj):
+        """When the newest family alert was CREATED for this member and patient (null = none yet). It is the alert
+        record, not proof that the e-mail reached the inbox."""
+        from apps.notifications.models import Notification
+
+        return (
+            Notification.objects.filter(
+                recipient_id=obj.family_user_id,
+                event__in=Notification.FAMILY_EVENTS,
+                analysis_run__patient_id=obj.patient_id,
+            )
+            .order_by("-created_at")
+            .values_list("created_at", flat=True)
+            .first()
+        )
 
     def get_access_active(self, obj) -> bool:
         """True only while the link is on AND the family_view consent it rests on is still active."""
         consent = obj.consent
         return bool(obj.is_active and consent.revoked_at is None and consent.scope == services.FAMILY_SCOPE)
+
+
+class FamilyLinkUpdateSerializer(serializers.Serializer):
+    """PATCH /api/patients/{id}/family/{id}/. Only the alert-email opt-in can change (default off)."""
+
+    notify_enabled = serializers.BooleanField()
 
 
 class FamilyLinkCreatedSerializer(FamilyLinkSerializer):
@@ -279,6 +321,7 @@ class FamilyPatientItemSerializer(serializers.Serializer):
     needs_review = serializers.BooleanField()
     last_updated = serializers.DateTimeField(allow_null=True)
     consent = FamilyConsentInfoSerializer()
+    notify_enabled = serializers.BooleanField()  # the family member's own e-mail opt-in for this patient (default off)
 
 
 class FamilyPatientListSerializer(serializers.Serializer):
@@ -286,6 +329,15 @@ class FamilyPatientListSerializer(serializers.Serializer):
     next = serializers.CharField(allow_null=True)
     previous = serializers.CharField(allow_null=True)
     results = FamilyPatientItemSerializer(many=True)
+
+
+class FamilyNoticeSerializer(serializers.Serializer):
+    """A fixed-wording notice (never model text). `medicine` is a generic name or null; no strength, no frequency."""
+
+    kind = serializers.ChoiceField(choices=["duplicate_medicine"])
+    medicine = serializers.CharField(allow_null=True)
+    message_bn = serializers.CharField()
+    message_en = serializers.CharField()
 
 
 class FamilySummarySerializer(serializers.Serializer):
@@ -300,7 +352,32 @@ class FamilySummarySerializer(serializers.Serializer):
     talk_to_doctor_bn = serializers.CharField()
     talk_to_doctor_en = serializers.CharField()
     medicines = serializers.ListField(child=serializers.CharField())
+    notices = FamilyNoticeSerializer(many=True)
     last_updated = serializers.DateTimeField(allow_null=True)
     consent = FamilyConsentInfoSerializer()
+    disclaimer_version = serializers.CharField()
+    disclaimer = FamilyDisclaimerSerializer()
+
+
+class FamilyTimelineItemSerializer(serializers.Serializer):
+    """One COMPLETED analysis, as the family member may see it: when, how serious (level) and the fixed wording.
+    No medicine names, no finding text, no run id."""
+
+    date = serializers.DateField(allow_null=True)  # the day in the family member's own time zone
+    occurred_at = serializers.DateTimeField(allow_null=True)
+    level = serializers.ChoiceField(choices=SEVERITY_LEVELS)
+    needs_review = serializers.BooleanField()
+    message_bn = serializers.CharField()
+    message_en = serializers.CharField()
+
+
+class FamilyTimelineSerializer(serializers.Serializer):
+    """GET /api/family/patients/{id}/timeline/ — newest first. `unknown` means no record was found, NOT that it is safe."""
+
+    patient_id = serializers.IntegerField()
+    patient_code = serializers.CharField()
+    read_only = serializers.BooleanField()
+    count = serializers.IntegerField()
+    results = FamilyTimelineItemSerializer(many=True)
     disclaimer_version = serializers.CharField()
     disclaimer = FamilyDisclaimerSerializer()

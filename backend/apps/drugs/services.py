@@ -231,6 +231,7 @@ def _resolve_entries(raw: str, entries: list[dict], strength, index: dict, *, ma
         "status": "resolved",
         "input": raw,
         "generic": best["generic"],
+        "drug_id": best["drug_id"],
         "confidence": confidence,
         "verified": verified,
         "source": best["source"],
@@ -413,7 +414,8 @@ def search_drugs(q: str, limit: int = 10) -> list[dict]:
             continue
         seen.add(ident)
         results.append({
-            "type": e["kind"], "name": e["name"], "generic": e["generic"], "strength": e["strength"],
+            "type": e["kind"], "name": e["name"], "generic": e["generic"], "drug_id": e["drug_id"],
+            "strength": e["strength"],
             "dosage_form": e["dosage_form"], "verified": e["verified"], "source": e["source"],
             "source_ref": e["source_ref"], "source_accessed": e["source_accessed"],
         })

@@ -10,11 +10,17 @@ Rules enforced here (docs/rule.md §3):
   * Medicines are shown by generic name only, taken from the run's frozen `input_snapshot`, so the list always matches
     the alert it is shown with.
   * No N+1: the list is built with a fixed number of queries whatever the number of linked patients.
+  * Notices (e.g. "the same medicine appears twice") are fixed templates from apps/analysis/notices.py: the generic
+    name at most, never a strength, a frequency, a brand or typed text.
 """
 from django.conf import settings
+from django.db.models import F
+from django.db.models.functions import Coalesce
 from rest_framework.exceptions import NotFound
 
 from ai.guardrails.output_checks import DISCLAIMER_BN, DISCLAIMER_EN
+from apps.accounts import timezones
+from apps.analysis import notices, results
 from apps.analysis.models import AnalysisRun, RiskFinding
 
 from .models import Consent, FamilyLink
@@ -23,6 +29,7 @@ from .services import FAMILY_SCOPE
 SEVERITY_RANK = {"major": 0, "moderate": 1, "minor": 2, "unknown": 3}
 NEEDS_REVIEW_LEVELS = ("major", "moderate")
 MAX_PATIENTS_LISTED = 50
+MAX_TIMELINE_ITEMS = 30
 
 TALK_TO_DOCTOR_BN = "কোনো ওষুধ পরিবর্তন করার আগে অনুগ্রহ করে চিকিৎসকের সঙ্গে কথা বলুন।"
 TALK_TO_DOCTOR_EN = "Please talk to your doctor before changing any medicine."
@@ -54,11 +61,11 @@ ALERT_TEXT = {
 
 
 # ------------------------------------------------------------------------------------------------ access
-def usable_links(user):
-    """Links this family user may use right now: link on, `family_view` consent active, account active, role family,
-    and the email address verified (roadmap #12: an unproven mailbox never reads a patient summary)."""
+def _usable_queryset():
+    """Every link that may be used right now, whoever the family user is. The ONE definition of 'usable': link on,
+    `family_view` consent active, account active, role family, e-mail verified. Used per user (`usable_links`) and per
+    patient (`usable_links_for_patient`, for alerts) so the two can never drift apart."""
     return FamilyLink.objects.filter(
-        family_user=user,
         family_user__is_active=True,
         family_user__role="family",
         family_user__email_verified=True,
@@ -66,6 +73,17 @@ def usable_links(user):
         consent__scope=FAMILY_SCOPE,
         consent__revoked_at__isnull=True,
     ).select_related("patient", "consent")
+
+
+def usable_links(user):
+    """Links this family user may use right now: link on, `family_view` consent active, account active, role family,
+    and the email address verified (roadmap #12: an unproven mailbox never reads a patient summary)."""
+    return _usable_queryset().filter(family_user=user)
+
+
+def usable_links_for_patient(patient_id: int):
+    """Usable links of one patient (alert recipients). The family user is loaded with the link."""
+    return _usable_queryset().filter(patient_id=patient_id).select_related("family_user")
 
 
 def get_usable_link(user, patient_id: int) -> FamilyLink:
@@ -109,6 +127,11 @@ def _level_for(run: AnalysisRun | None, severities: dict[int, str]) -> str | Non
     return severities.get(run.id, "unknown")
 
 
+def run_level(run: AnalysisRun) -> str:
+    """Highest severity of ONE completed run (`unknown` = no record found; never read as safe). One query."""
+    return _level_for(run, _highest_severity([run.id])) or "unknown"
+
+
 def _updated_at(run: AnalysisRun | None):
     return (run.finished_at or run.started_at) if run is not None else None
 
@@ -149,6 +172,7 @@ def list_for_family(user) -> tuple[list[FamilyLink], list[dict]]:
             "needs_review": level in NEEDS_REVIEW_LEVELS,
             "last_updated": _updated_at(run),
             "consent": _consent_info(link.consent),
+            "notify_enabled": link.notify_enabled,
         })
     return links, items
 
@@ -159,6 +183,7 @@ def summary_for_family(link: FamilyLink) -> dict:
     run = _latest_runs([patient.id]).get(patient.id)
     level = _level_for(run, _highest_severity([run.id]) if run is not None else {})
     message_bn, message_en = ALERT_TEXT[level]
+    duplicate_notices = notices.family_duplicate_notices(results.duplicate_groups(run)) if run is not None else []
     return {
         "patient_id": patient.id,
         "patient_code": patient.patient_code,
@@ -174,8 +199,47 @@ def summary_for_family(link: FamilyLink) -> dict:
         "talk_to_doctor_bn": TALK_TO_DOCTOR_BN,
         "talk_to_doctor_en": TALK_TO_DOCTOR_EN,
         "medicines": _medicines(run),
+        "notices": duplicate_notices,
         "last_updated": _updated_at(run),
         "consent": _consent_info(link.consent),
+        "disclaimer_version": settings.DISCLAIMER_VERSION,
+        "disclaimer": {"version": settings.DISCLAIMER_VERSION, "text_en": DISCLAIMER_EN, "text_bn": DISCLAIMER_BN},
+    }
+
+
+def timeline_for_family(link: FamilyLink, user) -> dict:
+    """GET /api/family/patients/{id}/timeline/ — the patient's COMPLETED analyses, newest first (at most
+    MAX_TIMELINE_ITEMS). Three queries whatever the length. Each item: the day (in the family member's own time zone),
+    the level, `needs_review` and the fixed wording of that level. No medicine names, no finding text, no run id.
+    A queued / running / failed run never appears: a partial result must not look final."""
+    patient = link.patient
+    runs = list(
+        AnalysisRun.objects.filter(patient_id=patient.id, status="completed")
+        .annotate(occurred_at=Coalesce("finished_at", "started_at"))
+        .order_by(F("occurred_at").desc(nulls_last=True), "-id")[:MAX_TIMELINE_ITEMS]
+    )
+    severities = _highest_severity([run.id for run in runs])
+    zone = timezones.zone_for(user)
+
+    items = []
+    for run in runs:
+        level = _level_for(run, severities) or "unknown"
+        occurred = run.occurred_at
+        message_bn, message_en = ALERT_TEXT[level]
+        items.append({
+            "date": occurred.astimezone(zone).date() if occurred is not None else None,
+            "occurred_at": occurred,
+            "level": level,
+            "needs_review": level in NEEDS_REVIEW_LEVELS,
+            "message_bn": message_bn,
+            "message_en": message_en,
+        })
+    return {
+        "patient_id": patient.id,
+        "patient_code": patient.patient_code,
+        "read_only": True,
+        "count": len(items),
+        "results": items,
         "disclaimer_version": settings.DISCLAIMER_VERSION,
         "disclaimer": {"version": settings.DISCLAIMER_VERSION, "text_en": DISCLAIMER_EN, "text_bn": DISCLAIMER_BN},
     }

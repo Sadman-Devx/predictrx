@@ -137,6 +137,7 @@
   "slip.duplicate": "Same medicine entered more than once",
   "slip.notChecked": "Not checked",
   "slip.footer": "Please talk to your doctor before changing any medicine.",
+  "slip.footer": "Ask a doctor or pharmacist before changing any medicine.",
   "dashboard.counter.title": "My counter checks",
   "dashboard.counter.hint": "Counts only. No medicine names are kept.",
   "dashboard.counter.today": "Checks today",

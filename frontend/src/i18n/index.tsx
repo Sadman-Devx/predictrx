@@ -48,6 +48,13 @@ function initialLang(): Lang {
   return "bn"; // Bangla is the default
 }
 
+/** A message in a CHOSEN language (the printed counter slip shows Bangla and English together). */
+export function translate(lang: Lang, key: MessageKey, vars?: MessageVars): string {
+  const msg = dictionaries[lang][key] ?? dictionaries.en[key] ?? key;
+  if (!vars) return msg;
+  return msg.replace(/\{\{(\w+)\}\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole));
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(initialLang);
 
@@ -68,11 +75,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     () => ({
       lang,
       setLang,
-      t: (key, vars) => {
-        const msg = dictionaries[lang][key] ?? dictionaries.en[key] ?? key;
-        if (!vars) return msg;
-        return msg.replace(/\{\{(\w+)\}\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole));
-      },
+      t: (key, vars) => translate(lang, key, vars),
     }),
     [lang, setLang],
   );

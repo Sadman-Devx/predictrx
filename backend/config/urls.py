@@ -21,6 +21,7 @@ urlpatterns = [
     path("api/", include("apps.analysis.urls")),
     path("api/", include("apps.twin.urls")),  # Day 10: what-if (Digital Twin) simulation
     path("api/", include("apps.vitals.urls")),
+    path("api/", include("apps.counter.urls")),  # pharmacy-counter quick check + pilot summary
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
     path("api/", include("apps.evaluation.urls")),  # Day 9: eval run + metrics history (admin only)

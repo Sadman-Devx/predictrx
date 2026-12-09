@@ -16,6 +16,7 @@ Rules enforced here (docs/rule.md):
 import re
 
 from ai.guardrails.output_checks import claims_safety, contains_dosing_language
+from apps.drugs.duplicates import group_duplicates
 from apps.drugs.models import Interaction
 from apps.knowledge.models import Chunk
 
@@ -193,6 +194,26 @@ def entered_names(run) -> dict[int, list[str]]:
         if name not in names:
             names.append(name)
     return out
+
+
+def duplicate_groups(run) -> list[dict]:
+    """The same generic drug entered 2+ times in the run's frozen medication list (staff view: with the names entered).
+
+    Derived at READ time from `input_snapshot`, so it needs no migration and an old run gets it too. Only medications
+    that carry a `drug_id` count: an unresolved row / a fuzzy hint is never a duplicate, and the medications of
+    `gap_list` stay in their own list. Shape: see `apps.drugs.duplicates.group_duplicates`.
+    """
+    entries = [
+        {
+            "medication_id": m.get("medication_id"),
+            "drug_id": m.get("drug_id"),
+            "generic_name": m.get("generic_name"),
+            "name": m.get("brand_name") or m.get("raw_text"),
+        }
+        for m in (run.input_snapshot or {}).get("medications", [])
+        if isinstance(m, dict)
+    ]
+    return group_duplicates(entries)
 
 
 def gap_list(run) -> list[dict]:

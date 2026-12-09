@@ -6,6 +6,9 @@ It is checked AGAIN here, when it is served (rule.md §2: never skip the output 
   * dosing / stop / start language  -> the text is replaced by the "insufficient evidence" text
   * an un-negated "safe" claim      -> the text is replaced by the "insufficient evidence" text
   * disclaimer missing              -> the current Bangla disclaimer is appended (never silently dropped)
+  * the same medicine entered twice -> ONE fixed Bangla line (notices.DUPLICATE_CARD_LINE_BN) is added before the
+                                       disclaimer. It is a template (no name, no strength), derived from the run's
+                                       frozen snapshot, so it does not depend on what the model wrote.
 
 Nothing is cached or invented: a run that is not completed, or has no stored card, is `available: false` with a null
 card, so a partial run can never look final. Reading a card is audited by the view.
@@ -21,7 +24,7 @@ from ai.guardrails.output_checks import (
     contains_dosing_language,
 )
 
-from . import results
+from . import notices, results
 from .models import AnalysisRun, RiskSummary
 from .serializers import DisclaimerSerializer
 
@@ -37,6 +40,17 @@ def guard_card(text: str) -> tuple[str, str | None]:
     if DISCLAIMER_BN not in text:
         text = f"{text}\n\n{DISCLAIMER_BN}"
     return text, None
+
+
+def add_duplicate_line(text: str) -> str:
+    """Put the fixed duplicate line just before the (last) disclaimer, or at the end if there is none. Idempotent."""
+    line = notices.DUPLICATE_CARD_LINE_BN
+    if not text or line in text:
+        return text
+    cut = text.rfind(DISCLAIMER_BN)
+    if cut < 0:
+        return f"{text.rstrip()}\n\n{line}"
+    return f"{text[:cut].rstrip()}\n\n{line}\n\n{text[cut:]}"
 
 
 def build_payload(run: AnalysisRun) -> dict:
@@ -64,6 +78,8 @@ def build_payload(run: AnalysisRun) -> dict:
     text, reason = guard_card(summary.patient_card_bn)
     if not text:
         return base
+    if results.duplicate_groups(run):
+        text = add_duplicate_line(text)
 
     base.update(
         available=True,
