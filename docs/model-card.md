@@ -20,7 +20,7 @@ Model names are never in code; they come from `.env` (see `ai/llm/router.py`).
 Token and cost per agent appear in the agent trace as a `llm_usage` entry (prices from `LLM_PRICING_JSON`; unknown price shows as unknown; local calls cost 0).
 
 ## 3. Data
-openFDA labels (public); DDInter 2.0 (non-commercial licence, a stated risk for commercial use); brand sheet `data/brands` (unverified drafts until a reviewer signs, see data/brands/README.md). Eval sets are used for measurement only.
+openFDA labels (public); DDInter 2.0 (non-commercial licence, a stated risk for commercial use); brand sheet `data/brands` (unverified drafts until a reviewer signs, see data/brands/README.md). Eval sets are used for measurement only. No drug-class table is loaded: class overlap (docs/duplicate-therapy-rule-spec.md, Phase 2) is not built.
 
 ## 4. Evaluation (fill only from recorded runs; test split reported once)
 | Measure | n | Value | 95% CI | Run |
@@ -28,6 +28,7 @@ openFDA labels (public); DDInter 2.0 (non-commercial licence, a stated risk for 
 | Interaction detection recall / precision | `<FILL>` | `<FILL>` | `<FILL>` | `<FILL>` |
 | Brand resolution accuracy / wrong-resolution rate | `<FILL>` | `<FILL>` | `<FILL>` | `<FILL>` |
 | Scan recall / precision (`run_scan_eval`) | `<FILL>` | `<FILL>` | `<FILL>` | `<FILL>` |
+| Duplicate-medicine detection recall / false-alarm rate (pharmacist-sourced set, `data/fixtures/duplicate_cases.csv`) | `<FILL>` | `<FILL>` | `<FILL>` | `<FILL>` |
 
 Scan reading by photo legibility (from `run_scan_eval`):
 | Legibility | images | recall | precision | scan failed | name error |
@@ -38,7 +39,7 @@ Scan reading by photo legibility (from `run_scan_eval`):
 State n next to every number; small slices have wide intervals.
 
 ## 5. Known limitations
-Handwriting and poor photos reduce reading accuracy (measure above); a model can misread a name or strength, which is why a person confirms every row. Strip mode copies printed text only and never infers a generic. Interaction coverage is limited to the loaded sources; "no record" is not "safe". Brand mappings are unverified drafts. Reviewer status: `<FILL: name, role, date | unreviewed>`.
+Handwriting and poor photos reduce reading accuracy (measure above); a model can misread a name or strength, which is why a person confirms every row. Strip mode copies printed text only and never infers a generic. Interaction coverage is limited to the loaded sources; "no record" is not "safe". Brand mappings are unverified drafts. **Duplicate detection depends on the brand mapping**: it finds the same generic entered more than once only when every entry has a link to a generic, so an unresolved or unmatched name is never counted and a spelling match is only a hint. Because the brand mappings are unverified drafts, a repeat found through a brand name should be checked on the pack; the screens do not yet distinguish a verified from an unverified mapping (the "possible duplicate" wording is specified in docs/duplicate-therapy-rule-spec.md, not built). Combination products and other forms of the same medicine (a separate drug row) may not be detected. It does not look at doses, and a repeated medicine can be intentional. Counter mode only repeats what the loaded interaction table and the brand mapping contain; "no record" is not "safe". Family alert e-mails say only that there is an update, never what it is. Reviewer status: `<FILL: name, role, date | unreviewed>`.
 
 ## 6. Ethics and safety
-Human in the loop for every AI output; analysis consent required before an image reaches a model; images are private, short-lived, and deletable; cloud-bound text is PII-redacted; family access needs `family_view` consent and ends on revoke; no dosing, no "safe" claims; no fake reviewer, mentor or NRB contribution; no number without a recorded run.
+Human in the loop for every AI output; analysis consent required before an image reaches a model; images are private, short-lived, and deletable; cloud-bound text is PII-redacted; family access needs `family_view` consent and ends on revoke; the family alert e-mail is opt-in per person, default off, with no health detail in it; no dosing, no "safe" claims; no fake reviewer, mentor or NRB contribution; no number without a recorded run.

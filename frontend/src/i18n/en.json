@@ -553,7 +553,7 @@
   "consent.scope.analysis": "Analysis",
   "consent.scope.analysis.hint": "Lets the medicines be checked and prescription photos be read.",
   "consent.scope.family_view": "Family view",
-  "consent.scope.family_view.hint": "Lets a linked family member see a plain summary.",
+  "consent.scope.family_view.hint": "Lets a linked family member see a plain read-only summary. It can also allow a short alert email without health details; that email is off by default and is turned on separately for each person.",
   "consent.scope.retain_images": "Keep photos longer",
   "consent.scope.retain_images.hint": "Lets prescription photos be stored longer than the short default.",
   "consent.status.active": "Active",

@@ -1,6 +1,12 @@
 # Changelog
 
 ## [Unreleased]
+- Lead update (duplicate therapy, counter mode, Remote Guardian): rule spec and wording for the three duplicate kinds
+  with a verified / "possible duplicate" policy, pharmacist-sourced test-set template + shape check, Phase 2 class-overlap
+  template (empty), counter workflow / user-test / pilot docs, family alert policy + e-mail + consent wording, ADR-001
+  (unresolved brand aggregate, proposed). Code: Resolver trace summary now reports `duplicate_groups=N` (count only,
+  behaviour unchanged), `manage.py seed_demo`, counter-vs-analysis consistency test, consent / slip footer / Trust Center
+  wording. Wording stays `PENDING` sign-off until a named pharmacist / clinician signs.
 - Duplicate therapy: `duplicate_therapy` on `GET /api/analysis/{id}/` (read-time from the run snapshot), `duplicate_hint` on
   medication add, fixed-template family notices + one fixed Bangla line on the patient card.
 - Counter check: `POST /api/counter/check/` (pharmacist / doctor / admin), numbers-only `CounterCheck` (new app
