@@ -18,6 +18,7 @@ import re
 from ai.guardrails.output_checks import claims_safety, contains_dosing_language
 from apps.drugs.duplicates import group_duplicates
 from apps.drugs.models import Interaction
+from apps.drugs.services import duplicate_certainty
 from apps.knowledge.models import Chunk
 
 from .models import AgentTrace, RiskFinding, RiskSummary
@@ -209,11 +210,12 @@ def duplicate_groups(run) -> list[dict]:
             "drug_id": m.get("drug_id"),
             "generic_name": m.get("generic_name"),
             "name": m.get("brand_name") or m.get("raw_text"),
+            "strength": m.get("strength"),
         }
         for m in (run.input_snapshot or {}).get("medications", [])
         if isinstance(m, dict)
     ]
-    return group_duplicates(entries)
+    return group_duplicates(entries, certainty_of=duplicate_certainty)
 
 
 def gap_list(run) -> list[dict]:

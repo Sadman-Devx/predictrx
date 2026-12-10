@@ -31,7 +31,7 @@ Alert-fatigue limits already in the code:
 |---|---|---|---|
 | Q1 | Should a **moderate** finding alert the family, or only major? | moderate and major | PENDING |
 | Q2 | Should a **duplicate-only** list alert the family? | yes (`family_notice`) | PENDING |
-| Q3 | Should a **possible duplicate** (unverified brand mapping, `duplicate-therapy-rule-spec.md` §5) alert? Today every brand row is unverified, so brand-based duplicates would alert often; today the code does not look at the tier at all | alerts on any duplicate | PENDING |
+| Q3 | Should a **possible duplicate** (unverified brand mapping, `duplicate-therapy-rule-spec.md` §5) alert? Today every brand row is unverified, so brand-based duplicates would alert often. Each duplicate group now carries `certainty`, so changing this is a small code change once decided; today the alert ignores it | alerts on any duplicate | PENDING |
 | Q4 | Is a cap of 3 a day right? Should several events in a day be one digest instead? (a digest is not built) | 3 per day, no digest | PENDING |
 | Q5 | Should a revoked or switched-off alert be confirmed to the person who turned it off? | no message | PENDING |
 

@@ -59,6 +59,9 @@ class CounterDuplicateSerializer(serializers.Serializer):
     generic_name = serializers.CharField(allow_null=True)
     count = serializers.IntegerField(min_value=2)
     entered_names = serializers.ListField(child=serializers.CharField())
+    kinds = serializers.ListField(
+        child=serializers.ChoiceField(choices=["same_entry", "different_brand", "different_strength"]))
+    certainty = serializers.ChoiceField(choices=["confirmed", "possible"])
 
 
 class CounterNotCheckedSerializer(serializers.Serializer):

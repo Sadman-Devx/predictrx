@@ -41,7 +41,7 @@ export function CounterSlip({ result }: { result: CounterResult }) {
 
             {result.duplicates.length > 0 && (
               <>
-                <h2>{t("slip.duplicate")}</h2>
+                <h2>{t(result.duplicates.some((d) => d.certainty === "possible") ? "slip.duplicatePossible" : "slip.duplicate")}</h2>
                 <ul>
                   {result.duplicates.map((d) => (
                     <li key={d.drug_id}>{d.generic_name ?? t("dup.card.noGeneric")} ({t("dup.card.entries", { count: d.count })})</li>

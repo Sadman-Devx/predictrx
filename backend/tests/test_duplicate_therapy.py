@@ -151,11 +151,15 @@ class TestFamilyAndCard:
         run = _run(patient, self._two_same(patient))
         RiskSummary.objects.create(run=run, patient_card_bn="সারসংক্ষেপ।")
         text = patient_card.build_payload(AnalysisRun.objects.select_related("patient").get(pk=run.pk))["patient_card_bn"]
-        assert text.count(notices.DUPLICATE_CARD_LINE_BN) == 1
-        assert text.index(notices.DUPLICATE_CARD_LINE_BN) < text.index(DISCLAIMER_BN)
+        # These brand names are in no verified mapping, so the link is only "possible": the "may appear" line is used.
+        # (The plain line for a confirmed link is tested in test_duplicate_kinds_certainty.py.)
+        line = notices.DUPLICATE_CARD_POSSIBLE_LINE_BN
+        assert text.count(line) == 1
+        assert text.index(line) < text.index(DISCLAIMER_BN)
 
     def test_patient_card_unchanged_without_duplicates(self, patient):
         run = _run(patient, self._two_same(patient)[:1])
         RiskSummary.objects.create(run=run, patient_card_bn="সারসংক্ষেপ।")
         text = patient_card.build_payload(AnalysisRun.objects.select_related("patient").get(pk=run.pk))["patient_card_bn"]
         assert notices.DUPLICATE_CARD_LINE_BN not in text
+        assert notices.DUPLICATE_CARD_POSSIBLE_LINE_BN not in text

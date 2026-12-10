@@ -138,6 +138,7 @@ export default function Dashboard() {
                   <div><dt>{t("dashboard.counter.period", { days: counter.period_days })}</dt><dd>{number.format(counter.checks)}</dd></div>
                   <div><dt>{t("dashboard.counter.pairs")}</dt><dd>{number.format(counter.checks_with_pairs_found)}</dd></div>
                   <div><dt>{t("dashboard.counter.dup")}</dt><dd>{number.format(counter.checks_with_duplicate)}</dd></div>
+                  <div><dt>{t("dashboard.counter.flagged")}</dt><dd>{number.format(counter.checks_flagged)}</dd></div>
                   <div><dt>{t("dashboard.counter.noRecord")}</dt><dd>{number.format(counter.checks_no_record)}</dd></div>
                 </dl>
               )}

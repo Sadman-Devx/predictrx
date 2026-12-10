@@ -25,6 +25,7 @@ from rest_framework.exceptions import APIException, NotFound
 from apps.accounts.models import User
 from apps.clinical.models import Medication, PrescriptionScan
 from apps.drugs.duplicates import group_duplicates
+from apps.drugs.services import duplicate_certainty
 
 from .models import Consent, FamilyLink, Patient
 
@@ -162,9 +163,12 @@ def find_duplicates(patient: Patient) -> list[dict]:
     """
     rows = Medication.objects.filter(patient=patient, drug__isnull=False).select_related("drug").order_by("id")
     return group_duplicates(
-        {"medication_id": m.id, "drug_id": m.drug_id, "generic_name": m.drug.generic_name,
-         "name": m.brand_name or m.raw_text}
-        for m in rows
+        (
+            {"medication_id": m.id, "drug_id": m.drug_id, "generic_name": m.drug.generic_name,
+             "name": m.brand_name or m.raw_text, "strength": m.strength}
+            for m in rows
+        ),
+        certainty_of=duplicate_certainty,
     )
 
 

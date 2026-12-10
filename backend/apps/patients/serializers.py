@@ -116,6 +116,9 @@ class DuplicateHintSerializer(serializers.Serializer):
     count = serializers.IntegerField(min_value=2)
     medication_ids = serializers.ListField(child=serializers.IntegerField())
     entered_names = serializers.ListField(child=serializers.CharField())
+    kinds = serializers.ListField(
+        child=serializers.ChoiceField(choices=["same_entry", "different_brand", "different_strength"]))
+    certainty = serializers.ChoiceField(choices=["confirmed", "possible"])
 
 
 class MedicationCreatedSerializer(MedicationSerializer):

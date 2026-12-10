@@ -12,15 +12,15 @@ All KPIs come from `CounterCheck` (numbers only). Period = a stated number of da
 | Active days | days with at least one check | `by_day` | |
 | Checks per active day | check count / active days | derived | |
 | Active staff | distinct staff accounts that ran a check | `distinct_users` | one account per person; shared logins make it meaningless |
-| **Flagged rate** | checks with **(at least one interaction record found) OR (a repeated generic)** / check count | `n_pairs > 0` or `duplicate = true` | see 1.1 |
+| **Flagged rate** | checks with **(at least one interaction record found) OR (a repeated generic)** / check count | `checks_flagged` (`n_pairs > 0` or `duplicate = true`) | see 1.1 |
 | Interaction rate | checks with at least one record found / check count | `checks_with_pairs_found` | |
 | Repeat rate | checks with a repeated generic / check count | `checks_with_duplicate` | |
 | No-record rate | checks where no pair had a record / check count | `by_severity.no_record` | "no record" is not "safe" |
 | Server time | average and maximum milliseconds of the computation | `avg_ms`, `max_ms` | server side only, not what the pharmacist experiences |
 | Medicines per check | average `n_meds` | `avg_medicines` | |
 
-### 1.1 "Flagged" needs one small query
-The summary endpoint returns the interaction count and the repeat count separately, and the two overlap, so their sum is not "flagged". Until the endpoint returns it, run (read-only):
+### 1.1 "Flagged"
+The summary endpoints now return `checks_flagged` (counted once per check). The interaction count and the repeat count overlap, so their sum is **not** "flagged". The same number from a read-only query:
 
 ```python
 from datetime import timedelta
