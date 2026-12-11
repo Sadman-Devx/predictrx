@@ -1,11 +1,15 @@
+from datetime import timedelta
+
 from django.db import transaction
+from django.db.models import Count
+from django.db.models.functions import TruncDate
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.analysis.models import AnalysisRun
+from apps.analysis.models import AnalysisRun, RiskFinding
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.clinical.models import Medication
@@ -40,6 +44,18 @@ class DashboardActivitySerializer(serializers.Serializer):
     at = serializers.DateTimeField()
 
 
+class DashboardTrendPointSerializer(serializers.Serializer):
+    date = serializers.DateField()
+    count = serializers.IntegerField()
+
+
+class DashboardSeveritySerializer(serializers.Serializer):
+    major = serializers.IntegerField()
+    moderate = serializers.IntegerField()
+    minor = serializers.IntegerField()
+    unknown = serializers.IntegerField()
+
+
 class DashboardSummarySerializer(serializers.Serializer):
     total_patients = serializers.IntegerField()
     total_analyses = serializers.IntegerField()
@@ -48,6 +64,46 @@ class DashboardSummarySerializer(serializers.Serializer):
     overdue_followups = serializers.IntegerField()
     recent_patients = DashboardPatientSerializer(many=True)
     recent_activity = DashboardActivitySerializer(many=True)
+    trend_days = serializers.IntegerField()
+    analysis_trend = DashboardTrendPointSerializer(many=True)
+    severity_distribution = DashboardSeveritySerializer()
+
+
+TREND_DAYS = 30
+
+
+def _analysis_trend(user, today):
+    """One point per local day for the last TREND_DAYS days (oldest first), zero-filled, by run start time."""
+    first_day = today - timedelta(days=TREND_DAYS - 1)
+    rows = (
+        AnalysisRun.objects.filter(patient__owner=user, started_at__isnull=False)
+        .annotate(day=TruncDate("started_at"))  # TruncDate uses the active time zone (Asia/Dhaka)
+        .filter(day__gte=first_day, day__lte=today)
+        .values("day")
+        .annotate(count=Count("id"))
+    )
+    by_day = {row["day"]: row["count"] for row in rows}
+    return [
+        {"date": day, "count": by_day.get(day, 0)}
+        for day in (first_day + timedelta(days=offset) for offset in range(TREND_DAYS))
+    ]
+
+
+def _severity_distribution(user, today):
+    """Findings by severity across the owner's analyses started in the same TREND_DAYS window."""
+    first_day = today - timedelta(days=TREND_DAYS - 1)
+    rows = (
+        RiskFinding.objects.filter(run__patient__owner=user, run__started_at__isnull=False)
+        .annotate(day=TruncDate("run__started_at"))
+        .filter(day__gte=first_day, day__lte=today)
+        .values("severity")
+        .annotate(count=Count("id"))
+    )
+    counts = {"major": 0, "moderate": 0, "minor": 0, "unknown": 0}
+    for row in rows:
+        if row["severity"] in counts:
+            counts[row["severity"]] = row["count"]
+    return counts
 
 
 def _activity_type(entry: AuditLog) -> str | None:
@@ -89,7 +145,8 @@ class DashboardSummaryView(APIView):
             patient__owner=request.user, status__in=["to_review", "in_progress"]
         )
         pending_followups = followups.count()
-        overdue_followups = followups.filter(due_date__lt=timezone.localdate()).count()
+        today = timezone.localdate()
+        overdue_followups = followups.filter(due_date__lt=today).count()
 
         activity_rows = (
             AuditLog.objects.filter(
@@ -124,6 +181,9 @@ class DashboardSummaryView(APIView):
             "overdue_followups": overdue_followups,
             "recent_patients": recent_patients,
             "recent_activity": recent_activity,
+            "trend_days": TREND_DAYS,
+            "analysis_trend": _analysis_trend(request.user, today),
+            "severity_distribution": _severity_distribution(request.user, today),
         }
         response = Response(DashboardSummarySerializer(payload).data)
         response["Cache-Control"] = "private, no-store"

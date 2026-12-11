@@ -173,6 +173,18 @@ class TestWhereItShowsUp:
         assert g["kinds"] == ["different_strength"] and g["certainty"] == "confirmed"
         assert "medication_ids" not in g
 
+    def test_the_medication_list_marks_each_row_with_its_groups_tier(self, auth_client, doctor, patient):
+        a, b = DrugFactory(), DrugFactory()
+        _brand(a, "Brandone", verified=False)
+        _med(patient, "Brandone", a)
+        _med(patient, a.generic_name, a)
+        lone = _med(patient, b.generic_name, b)
+        rows = auth_client(doctor).get(f"/api/patients/{patient.id}/medications/").json()
+        rows = rows["results"] if isinstance(rows, dict) else rows
+        tiers = {r["id"]: r["duplicate_certainty"] for r in rows}
+        assert tiers[lone.id] is None
+        assert sorted(v for k, v in tiers.items() if k != lone.id) == ["possible", "possible"]
+
     def test_the_add_medication_hint_carries_both_fields(self, auth_client, doctor, patient):
         drug = DrugFactory()
         client = auth_client(doctor)

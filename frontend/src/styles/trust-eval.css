@@ -15,3 +15,14 @@
 
 .trust-modelcard p { margin: 0 0 var(--space-3); }
 .trust-modelcard a { display: inline-flex; align-items: center; min-height: var(--tap); }
+
+/* 95% interval error bar (one per metric row). Dark mark = measured value, line = Wilson interval, tick = 50%. */
+.trust-ci-cell { min-width: 140px; width: 32%; }
+.trust-ci { display: block; width: 100%; height: 18px; }
+.trust-ci line { vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.trust-ci-track { stroke: var(--track); stroke-width: 6; }
+.trust-ci-tick { stroke: var(--border-strong); stroke-width: 1; }
+.trust-ci-range { stroke: var(--primary); stroke-width: 3; }
+.trust-ci-cap { stroke: var(--primary); stroke-width: 2; }
+.trust-ci-dot { stroke: var(--ink); stroke-width: 3; }
+.trust-ci-scale { display: flex; justify-content: space-between; font-weight: 400; }

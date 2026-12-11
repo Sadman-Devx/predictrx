@@ -134,13 +134,13 @@ Confirmed tier = the lines already in `apps/analysis/notices.py` (unchanged).
 Done (follow-up update):
 - `group_duplicates` returns `kinds` and `certainty`; the certainty check is injected (`apps.drugs.services.duplicate_certainty`) so the grouping stays pure. Used by the analysis result, the medication list, the counter check, the patient card and the family notice.
 - A name is read like the resolver reads it; a strength counts only from the `strength` field or as a number **with a unit** inside the name ("Vitamin B12" is not a strength). A missing strength is never a conflict.
-- Staff card, entry-time warning, counter result, slip heading, patient-card line and family notice each have a plain and a "possible" wording.
+- Staff card, entry-time warning, counter result, slip heading, the "same medicine x N" badge (review screen and patient detail), patient-card line and family notice each have a plain and a "possible" wording. The medication list endpoint returns `duplicate_certainty` per row for the patient-detail badge.
 - The Resolver trace reports `duplicate_groups=N` (count only).
 
 Not done:
 - Pharmacist sign-off of every line (section 6) and of D1 to D5.
 - Whether a `possible` duplicate should send the family alert e-mail (D4, `family-alerts.md` Q3): today any duplicate still alerts.
-- The patient-detail badge ("same medicine x N") and the review screen still show a count only, without the tier.
+- Real numbers: `run_duplicate_eval` exists (`duplicate-test-set-guide.md`) but needs the pharmacist's set.
 
 ## 10. Class overlap (L1.5, Phase 2, optional, NOT built)
 

@@ -28,7 +28,7 @@ openFDA labels (public); DDInter 2.0 (non-commercial licence, a stated risk for 
 | Interaction detection recall / precision | `<FILL>` | `<FILL>` | `<FILL>` | `<FILL>` |
 | Brand resolution accuracy / wrong-resolution rate | `<FILL>` | `<FILL>` | `<FILL>` | `<FILL>` |
 | Scan recall / precision (`run_scan_eval`) | `<FILL>` | `<FILL>` | `<FILL>` | `<FILL>` |
-| Duplicate-medicine detection recall / false-alarm rate (pharmacist-sourced set, `data/fixtures/duplicate_cases.csv`) | `<FILL>` | `<FILL>` | `<FILL>` | `<FILL>` |
+| Duplicate-medicine detection recall / false-alarm rate (pharmacist-sourced set, `data/fixtures/duplicate_cases.csv`, `run_duplicate_eval`) | `<FILL>` | `<FILL>` | `<FILL>` | `<FILL>` |
 
 Scan reading by photo legibility (from `run_scan_eval`):
 | Legibility | images | recall | precision | scan failed | name error |

@@ -109,6 +109,8 @@
   "dup.card.noGeneric": "Generic name not available",
   "dup.badge": "Same medicine ×{{count}}",
   "dup.badge.title": "This generic medicine appears {{count}} times in the list.",
+  "dup.badge.possible": "Possible duplicate ×{{count}}",
+  "dup.badge.titlePossible": "This generic medicine may appear {{count}} times in the list. The brand match is not verified, so please check the pack.",
   "dup.warn.text": "“{{name}}” is the same medicine as another entry in this list ({{generic}}). Check that it is not entered twice by mistake.",
   "dup.warn.addAnyway": "Add anyway",
   "dup.warn.remove": "Remove this entry",

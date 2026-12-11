@@ -211,6 +211,8 @@ export interface Medication {
   resolution_status: ResolutionStatus;
   /** The generic drug this row is linked to (null = not linked). Two rows with the same id are the same medicine. */
   drug_id?: number | null;
+  /** Set on the list only: whether this row's duplicate group is `confirmed` or `possible`; null = not in a group. */
+  duplicate_certainty?: DuplicateCertainty | null;
   created_at: string;
 }
 

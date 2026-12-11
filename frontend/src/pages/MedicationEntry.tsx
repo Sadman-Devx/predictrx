@@ -7,17 +7,12 @@ import "../styles/v3.css";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StackIcon } from "../components/ui/DuplicateBadge";
 import { useI18n } from "../i18n";
-import { draftDrugId, duplicateGroups } from "../lib/duplicates";
+import { draftDrugId, duplicateGroups, resultIsConfirmed } from "../lib/duplicates";
 import { resolveMedications, type DrugSuggestion, type ResolveResult } from "../lib/drugs";
 import type { DraftRow, ReviewNavState } from "../review";
 
 type Row = { id: number; typed: string; strength?: string; result: ResolveResult | "loading" | "error" };
 
-/** The link to the generic is not a guess: a generic name, or an exact brand match whose row a pharmacist verified. */
-function linkIsConfirmed(row: Row | undefined): boolean {
-  const res = row?.result;
-  return typeof res === "object" && res.status === "resolved" && (res.match_type === "generic" || (res.match_type === "exact" && res.verified === true));
-}
 
 /** Day 4: manual entry with autocomplete. Every entry goes through the backend resolver; nothing is guessed here. */
 export default function MedicationEntry() {
@@ -72,7 +67,7 @@ export default function MedicationEntry() {
   for (const ids of groups.values()) {
     const first = rows.find((r) => r.id === ids[0]);
     const res = first && typeof first.result === "object" && first.result.status === "resolved" ? first.result.generic : "";
-    const confirmed = ids.every((id) => linkIsConfirmed(rows.find((r) => r.id === id)));
+    const confirmed = ids.every((id) => resultIsConfirmed(rows.find((r) => r.id === id)?.result));
     for (const id of ids.slice(1)) {
       laterDuplicates.set(Number(id), res);
       if (!confirmed) possibleLater.add(Number(id));

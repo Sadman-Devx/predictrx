@@ -1,4 +1,5 @@
 import type { DraftRow } from "../review";
+import type { ResolveResult } from "./drugs";
 
 /**
  * Duplicate-medicine rule on the client — the SAME rule as the server (backend/apps/drugs/duplicates.py):
@@ -35,6 +36,27 @@ export function draftDrugId(row: DraftRow): number | null {
   }
   if (r === "loading" || r === "error") return null;
   return row.drugId ?? null;
+}
+
+/**
+ * Is the link from what was typed to its generic NOT a guess? True for a generic name, or an exact brand match whose
+ * mapping row a pharmacist verified (the same rule as `duplicate_certainty` on the server). A spelling match, an
+ * unverified brand row, or anything still loading is not confirmed.
+ */
+export function resultIsConfirmed(result: ResolveResult | "loading" | "error" | null | undefined): boolean {
+  return typeof result === "object" && result !== null && result.status === "resolved"
+    && (result.match_type === "generic" || (result.match_type === "exact" && result.verified === true));
+}
+
+/** Rows that belong to a duplicate group in which at least one link is not confirmed: say "possible", never "same". */
+export function possibleDuplicateRows(entries: (DrugEntry & { linkConfirmed: boolean })[]): Set<RowId> {
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  const out = new Set<RowId>();
+  for (const ids of duplicateGroups(entries).values()) {
+    if (ids.every((id) => byId.get(id)?.linkConfirmed === true)) continue;
+    for (const id of ids) out.add(id);
+  }
+  return out;
 }
 
 /** Row id → the number of rows that share its drug (only rows that are part of a duplicate). */

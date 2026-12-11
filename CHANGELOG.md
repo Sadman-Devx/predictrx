@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Duplicate therapy, part 2: the "same medicine x N" badge says "possible duplicate" when the link is unverified (review screen client-side, patient detail from the new `duplicate_certainty` field on the medication list); `manage.py run_duplicate_eval` scores the pharmacist-sourced set (recall, false alarm incl. look-alikes, kind, unlinked, certainty; test split reported once). Tested on synthetic names only.
 - Duplicate therapy follow-up: every duplicate group now carries `kinds` and `certainty` (verified brand row or generic name = confirmed, otherwise "possible duplicate, check the pack"); staff card, entry-time warning, counter result and slip heading, patient card line and family notice follow the tier. Counter summaries return `checks_flagged`. Fixed: duplicate `slip.footer` key in `v2.*.json` (the old text was winning), `seed_sample_brands` import of a function that did not exist. Wording still awaits pharmacist sign-off.
 - Lead update (duplicate therapy, counter mode, Remote Guardian): rule spec and wording for the three duplicate kinds
   with a verified / "possible duplicate" policy, pharmacist-sourced test-set template + shape check, Phase 2 class-overlap

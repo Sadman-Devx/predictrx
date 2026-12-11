@@ -26,6 +26,8 @@ interface Props {
   row: DraftRow;
   /** Number of rows that are the same generic medicine as this one (undefined / 1 = not a duplicate). */
   duplicateCount?: number;
+  /** The duplicate group has a link that is not confirmed: show "possible duplicate". */
+  duplicatePossible?: boolean;
   onConfirm: (id: string | number) => void;
   onRemove: (id: string | number) => void;
   onSaveEdit: (id: string | number, v: { rawText: string; strength: string; frequency: string }) => void;
@@ -34,7 +36,7 @@ interface Props {
 }
 
 /** One editable medication in the review list: raw text as written, resolved generic, status, edit / remove. */
-export function ReviewRow({ row, duplicateCount, onConfirm, onRemove, onSaveEdit, onPickCandidate, onRetry }: Props) {
+export function ReviewRow({ row, duplicateCount, duplicatePossible, onConfirm, onRemove, onSaveEdit, onPickCandidate, onRetry }: Props) {
   const { t } = useI18n();
   const uid = useId();
   const state = rowState(row);
@@ -94,7 +96,7 @@ export function ReviewRow({ row, duplicateCount, onConfirm, onRemove, onSaveEdit
             <div className="review-head">
               <strong>{label}</strong>
               <StatusPill tone={tone}>{t(statusLabel)}</StatusPill>
-              {duplicateCount !== undefined && duplicateCount > 1 && <DuplicateBadge count={duplicateCount} />}
+              {duplicateCount !== undefined && duplicateCount > 1 && <DuplicateBadge count={duplicateCount} possible={duplicatePossible} />}
             </div>
 
             {row.frequency && (

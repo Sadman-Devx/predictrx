@@ -76,6 +76,7 @@ class PatientAnalysisHistorySerializer(serializers.Serializer):
 class MedicationSerializer(serializers.ModelSerializer):
     drug_id = serializers.IntegerField(required=False, allow_null=True, write_only=True)
     generic_name = serializers.SerializerMethodField()
+    duplicate_certainty = serializers.SerializerMethodField()
 
     class Meta:
         model = Medication
@@ -93,9 +94,11 @@ class MedicationSerializer(serializers.ModelSerializer):
             "confirmed_by_user",
             "source",
             "created_at",
+            "duplicate_certainty",
         ]
         read_only_fields = [
             "id", "patient", "drug", "generic_name", "resolution_status", "confirmed_by_user", "source", "created_at",
+            "duplicate_certainty",
         ]
 
     def validate_drug_id(self, value):
@@ -106,6 +109,11 @@ class MedicationSerializer(serializers.ModelSerializer):
 
     def get_generic_name(self, obj) -> str | None:
         return obj.drug.generic_name if obj.drug_id else None
+
+    def get_duplicate_certainty(self, obj) -> str | None:
+        """`confirmed` / `possible` when this row is part of a duplicate group, else null. Filled only on the list
+        (the view computes the groups once and passes them in the context); null everywhere else."""
+        return (self.context.get("duplicate_certainty") or {}).get(obj.id)
 
 
 class DuplicateHintSerializer(serializers.Serializer):
