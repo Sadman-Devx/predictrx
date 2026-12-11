@@ -13,13 +13,13 @@ Read with: `rule.md` §1 (never certain without a source, never dosing), `backen
 | Piece | Today |
 |---|---|
 | Grouping | `group_duplicates`: same `drug_id` entered 2+ times. Entries without a drug link never count. The same medication id twice is one entry. One function for the analysis result, the medication-entry hint and the counter check. |
-| Kinds | **Not distinguished.** Same brand twice, two brands of one generic and one generic in two strengths all fall in one group. |
-| Strength | Not carried into the group (entries have `drug_id`, `generic_name`, `name`, `medication_id`). |
-| Mapping certainty | **Not carried.** A group does not know whether its entries came from a verified mapping, a spelling match or a generic name. |
-| Wording | One line for staff (`dup.card.text`), one fixed Bangla line on the patient card, one fixed family notice per group (generic name only). |
+| Kinds | **Built (follow-up update).** `kinds` on every group: `same_entry`, `different_brand`, `different_strength` (section 3). |
+| Strength | Carried per entry (`strength` field, or a number with a unit written in the name). Used only to tell the kinds apart. |
+| Mapping certainty | **Built.** `certainty` on every group: `confirmed` only if every entry is a generic name or an exact brand match on a verified row (`duplicate_certainty`, re-read from the brand table each time, so verifying a row changes the tier at once). |
+| Wording | Built in the app as **drafts pending sign-off** (section 6): staff card, entry-time warning, counter result and slip heading, patient card line, family notice. Each has a plain and a "possible" version. |
 | Data | All 109 rows of `data/brands/brand_mapping.csv` are `verified=false`. |
 
-So the three kinds (section 3) and the two certainty tiers (section 5) are **specified here and not built**. Section 9 lists what the backend needs.
+The kinds (section 3) and the two certainty tiers (section 5) are built; section 9 lists what was done and what is left. The wording is in the app but **not signed off**: a pharmacist can still change any line.
 
 ## 2. Terms
 
@@ -129,12 +129,18 @@ Confirmed tier = the lines already in `apps/analysis/notices.py` (unchanged).
 | Certainty tiers (section 5) | PENDING | | | | |
 | Lines 6.1 to 6.4 | PENDING | | | | |
 
-## 9. What the backend needs (specified, not built here)
+## 9. Implementation status
 
-- carry per entry: normalised name, parsed strength, and the mapping basis (`match_type`, `BrandMapping.verified`) into the run snapshot and the counter request (today `build_snapshot` keeps only `resolution_status`; the counter sends no basis);
-- return per group: `kinds` (list) and `certainty` (`confirmed` | `possible`); keep `group_duplicates` pure;
-- add the fixed templates next to `notices.py`; keep the guardrail test over every template;
-- until then the screens show the existing single line. The Resolver trace now reports `duplicate_groups=N` (L1.4), count only.
+Done (follow-up update):
+- `group_duplicates` returns `kinds` and `certainty`; the certainty check is injected (`apps.drugs.services.duplicate_certainty`) so the grouping stays pure. Used by the analysis result, the medication list, the counter check, the patient card and the family notice.
+- A name is read like the resolver reads it; a strength counts only from the `strength` field or as a number **with a unit** inside the name ("Vitamin B12" is not a strength). A missing strength is never a conflict.
+- Staff card, entry-time warning, counter result, slip heading, the "same medicine x N" badge (review screen and patient detail), patient-card line and family notice each have a plain and a "possible" wording. The medication list endpoint returns `duplicate_certainty` per row for the patient-detail badge.
+- The Resolver trace reports `duplicate_groups=N` (count only).
+
+Not done:
+- Pharmacist sign-off of every line (section 6) and of D1 to D5.
+- Whether a `possible` duplicate should send the family alert e-mail (D4, `family-alerts.md` Q3): today any duplicate still alerts.
+- Real numbers: `run_duplicate_eval` exists (`duplicate-test-set-guide.md`) but needs the pharmacist's set.
 
 ## 10. Class overlap (L1.5, Phase 2, optional, NOT built)
 

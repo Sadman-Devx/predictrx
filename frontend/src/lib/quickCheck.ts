@@ -1,5 +1,7 @@
 import { api } from "./api";
-import type { EvidenceItem, Severity } from "./types";
+import type { DuplicateCertainty, DuplicateKind, EvidenceItem, Severity } from "./types";
+
+const KINDS: ReadonlySet<string> = new Set(["same_entry", "different_brand", "different_strength"]);
 
 /**
  * Pharmacy counter check — ONE call:
@@ -46,6 +48,9 @@ export interface CounterDuplicate {
   generic_name: string | null;
   count: number;
   entered_names: string[];
+  /** Additive: absent on an older server. */
+  kinds?: DuplicateKind[];
+  certainty?: DuplicateCertainty;
 }
 
 export interface CounterNotChecked {
@@ -133,11 +138,14 @@ export function parseCounterResult(body: unknown): CounterResult | null {
     if (!isObject(raw)) continue;
     const count = num(raw.count);
     if (count < 2) continue;
+    const kinds = strings(raw.kinds).filter((k): k is DuplicateKind => KINDS.has(k));
     duplicates.push({
       drug_id: num(raw.drug_id),
       generic_name: str(raw.generic_name) || null,
       count,
       entered_names: strings(raw.entered_names),
+      ...(Array.isArray(raw.kinds) ? { kinds } : {}),
+      ...(raw.certainty === "confirmed" || raw.certainty === "possible" ? { certainty: raw.certainty } : {}),
     });
   }
 
@@ -181,6 +189,8 @@ export interface MyCounterStats {
   checks_today: number;
   checks_with_pairs_found: number;
   checks_with_duplicate: number;
+  /** A known interaction OR a repeated medicine, counted once per check (the two overlap, so not their sum). */
+  checks_flagged: number;
   /** Checks where no record was found for any pair. NOT "safe". */
   checks_no_record: number;
 }
@@ -195,6 +205,7 @@ export async function getMyCounterStats(days = 30, signal?: AbortSignal): Promis
     checks_today: num(body.checks_today),
     checks_with_pairs_found: num(body.checks_with_pairs_found),
     checks_with_duplicate: num(body.checks_with_duplicate),
+    checks_flagged: num(body.checks_flagged),
     checks_no_record: num(sev.no_record),
   };
 }

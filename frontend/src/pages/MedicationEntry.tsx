@@ -7,11 +7,12 @@ import "../styles/v3.css";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StackIcon } from "../components/ui/DuplicateBadge";
 import { useI18n } from "../i18n";
-import { draftDrugId, duplicateGroups } from "../lib/duplicates";
+import { draftDrugId, duplicateGroups, resultIsConfirmed } from "../lib/duplicates";
 import { resolveMedications, type DrugSuggestion, type ResolveResult } from "../lib/drugs";
 import type { DraftRow, ReviewNavState } from "../review";
 
 type Row = { id: number; typed: string; strength?: string; result: ResolveResult | "loading" | "error" };
+
 
 /** Day 4: manual entry with autocomplete. Every entry goes through the backend resolver; nothing is guessed here. */
 export default function MedicationEntry() {
@@ -62,10 +63,15 @@ export default function MedicationEntry() {
   // Non-blocking: Continue stays available. A spelling guess (fuzzy, not yet confirmed) is never counted.
   const groups = duplicateGroups(rows.map((r) => ({ id: r.id, drugId: draftDrugId({ ...r, rawText: r.typed, strength: r.strength ?? "", frequency: "", confirmed: false }) })));
   const laterDuplicates = new Map<number, string>();
+  const possibleLater = new Set<number>(); // the group has a link that is not confirmed: say "may", never state it as a fact
   for (const ids of groups.values()) {
     const first = rows.find((r) => r.id === ids[0]);
     const res = first && typeof first.result === "object" && first.result.status === "resolved" ? first.result.generic : "";
-    for (const id of ids.slice(1)) laterDuplicates.set(Number(id), res);
+    const confirmed = ids.every((id) => resultIsConfirmed(rows.find((r) => r.id === id)?.result));
+    for (const id of ids.slice(1)) {
+      laterDuplicates.set(Number(id), res);
+      if (!confirmed) possibleLater.add(Number(id));
+    }
   }
 
   const pending = rows.some((r) => r.result === "loading");
@@ -122,7 +128,7 @@ export default function MedicationEntry() {
                 {laterDuplicates.has(r.id) && !kept.has(r.id) && (
                   <div className="dup-warn" role="group" aria-label={t("dup.card.title")}>
                     <p>
-                      <StackIcon /> {t("dup.warn.text", { name: r.typed, generic: laterDuplicates.get(r.id) || t("dup.card.noGeneric") })}
+                      <StackIcon /> {t(possibleLater.has(r.id) ? "dup.warn.textPossible" : "dup.warn.text", { name: r.typed, generic: laterDuplicates.get(r.id) || t("dup.card.noGeneric") })}
                     </p>
                     <div className="dup-warn-actions">
                       <button type="button" className="btn secondary" onClick={() => setKept((k) => new Set(k).add(r.id))}>

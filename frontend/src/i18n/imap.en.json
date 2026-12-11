@@ -1,0 +1,7 @@
+{
+  "imap.hint": "Select a medicine to highlight its lines. Select it again, or the empty background, to clear.",
+  "imap.showAll": "Show all lines",
+  "imap.hidden": "{{count}} finding(s) are hidden by the filter. They are still findings.",
+  "imap.focusStatus": "Showing {{count}} finding(s) for {{name}}.",
+  "imap.nodeAction": "Highlight the lines of {{name}}"
+}

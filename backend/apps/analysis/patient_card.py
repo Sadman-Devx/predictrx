@@ -42,9 +42,8 @@ def guard_card(text: str) -> tuple[str, str | None]:
     return text, None
 
 
-def add_duplicate_line(text: str) -> str:
+def add_duplicate_line(text: str, line: str = notices.DUPLICATE_CARD_LINE_BN) -> str:
     """Put the fixed duplicate line just before the (last) disclaimer, or at the end if there is none. Idempotent."""
-    line = notices.DUPLICATE_CARD_LINE_BN
     if not text or line in text:
         return text
     cut = text.rfind(DISCLAIMER_BN)
@@ -78,8 +77,9 @@ def build_payload(run: AnalysisRun) -> dict:
     text, reason = guard_card(summary.patient_card_bn)
     if not text:
         return base
-    if results.duplicate_groups(run):
-        text = add_duplicate_line(text)
+    groups = results.duplicate_groups(run)
+    if groups:
+        text = add_duplicate_line(text, notices.card_line_for(groups))
 
     base.update(
         available=True,

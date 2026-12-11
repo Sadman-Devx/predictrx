@@ -2,7 +2,7 @@
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { DrugAutocomplete } from "./medication/DrugAutocomplete";
 import { ReviewRow } from "./ReviewRow";
-import { draftDrugId, duplicateCountByRow } from "../lib/duplicates";
+import { draftDrugId, duplicateCountByRow, possibleDuplicateRows, resultIsConfirmed } from "../lib/duplicates";
 import { ScanImage } from "./scan/ScanImage";
 import { PageHeader } from "./ui/PageHeader";
 import { useI18n, type MessageKey, type MessageVars } from "../i18n";
@@ -216,6 +216,8 @@ export default function ReviewConfirm() {
   const states = rows.map(rowState);
   // F1.3: rows that are the same generic medicine (spelling matches count only after the person confirmed them).
   const dupCounts = duplicateCountByRow(rows.map((r) => ({ id: r.id, drugId: draftDrugId(r) })));
+  const dupPossible = possibleDuplicateRows(
+    rows.map((r) => ({ id: r.id, drugId: draftDrugId(r), linkConfirmed: resultIsConfirmed(r.result) })));
   const pending = states.filter((s) => s === "loading").length;
   const failed = states.filter((s) => s === "error").length;
   const unresolved = states.filter((s) => s === "unresolved").length;
@@ -333,6 +335,7 @@ export default function ReviewConfirm() {
                   key={r.id}
                   row={r}
                   duplicateCount={dupCounts.get(r.id)}
+                  duplicatePossible={dupPossible.has(r.id)}
                   onConfirm={(id) => patch(id, { confirmed: true })}
                   onRemove={onRemove}
                   onSaveEdit={onSaveEdit}

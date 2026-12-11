@@ -130,7 +130,7 @@ export default function PatientDetail() {
                     <th scope="row">{m.raw_text}</th>
                     <td>
                       {m.generic_name ?? "—"}
-                      {(dupCounts.get(m.id) ?? 0) > 1 && <> <DuplicateBadge count={dupCounts.get(m.id) ?? 0} /></>}
+                      {(dupCounts.get(m.id) ?? 0) > 1 && <> <DuplicateBadge count={dupCounts.get(m.id) ?? 0} possible={m.duplicate_certainty === "possible"} /></>}
                     </td>
                     <td>{m.strength || "—"}</td>
                     <td>{m.frequency || "—"}</td>

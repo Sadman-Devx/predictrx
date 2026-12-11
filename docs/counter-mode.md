@@ -39,7 +39,7 @@ Rule: generic names only; "talk to your doctor"; a disclaimer; **no dose, no fre
 | Interactions | Known interactions found | পাওয়া জানা ইন্টারঅ্যাকশন | yes, unchanged | PENDING |
 | No record | No interaction record was found for the pairs checked. This does not mean the combination is safe. | যাচাই করা জোড়ার কোনো ইন্টারঅ্যাকশন রেকর্ড পাওয়া যায়নি। এর মানে এই নয় যে মিশ্রণটি নিরাপদ। | yes, unchanged | PENDING |
 | Duplicate (confirmed) | Same medicine entered more than once | একই ওষুধ একাধিকবার লেখা হয়েছে | yes, unchanged | PENDING |
-| Duplicate (possible) | Possible duplicate: check the pack | সম্ভাব্য ডুপ্লিকেট: প্যাকেট দেখে নিন | **no** (needs the tier from `duplicate-therapy-rule-spec.md` §9) | PENDING |
+| Duplicate (possible) | Possible duplicate: check the pack | সম্ভাব্য ডুপ্লিকেট: প্যাকেট দেখে নিন | yes, **added in the follow-up update** (heading used when any repeated group is only "possible") | PENDING |
 | Not checked | Not checked | যাচাই করা হয়নি | yes, unchanged | PENDING |
 | **Footer** | **Please talk to your doctor before changing any medicine.** | **কোনো ওষুধ পরিবর্তন করার আগে অনুগ্রহ করে চিকিৎসকের সঙ্গে কথা বলুন।** | **changed in this update** (was: ask a doctor or pharmacist). Same sentence as the family summary's `TALK_TO_DOCTOR` | PENDING |
 | Disclaimer | Decision support only. A pharmacist or doctor decides. | শুধু সিদ্ধান্ত-সহায়ক। সিদ্ধান্ত নেন ফার্মাসিস্ট বা ডাক্তার। | yes, unchanged | PENDING |

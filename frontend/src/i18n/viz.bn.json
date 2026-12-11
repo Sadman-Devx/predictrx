@@ -1,0 +1,17 @@
+{
+  "dashboard.charts.label": "কার্যক্রমের চার্ট",
+  "dashboard.trend.title": "গত {{days}} দিনের বিশ্লেষণ",
+  "dashboard.trend.total": "মোট {{n}}টি বিশ্লেষণ",
+  "dashboard.trend.peak": "সবচেয়ে বেশি এক দিনে: {{n}}",
+  "dashboard.trend.empty": "এই সময়ে কোনো বিশ্লেষণ শুরু হয়নি।",
+  "dashboard.trend.aria": "গত {{days}} দিনে প্রতিদিন শুরু হওয়া বিশ্লেষণের বার চার্ট। মোট {{total}}টি; সবচেয়ে বেশি এক দিনে {{peak}}টি।",
+  "dashboard.trend.point": "{{date}}: {{n}}",
+  "dashboard.trend.today": "আজ",
+  "dashboard.sevdist.title": "গত {{days}} দিনের ফলাফল, তীব্রতা অনুযায়ী",
+  "dashboard.sevdist.hint": "এই সময়ে আপনার সব রোগীর বিশ্লেষণ মিলিয়ে।",
+  "dashboard.sevdist.empty": "এই সময়ে কোনো ফলাফল নেই।",
+  "dashboard.sevdist.aria": "তীব্রতা অনুযায়ী ফলাফল",
+  "trust.eval.col.chart": "৯৫% ব্যবধান",
+  "trust.eval.chart.aria": "{{label}}: {{value}}, ৯৫% ব্যবধান {{range}}",
+  "trust.eval.chart.hint": "গাঢ় দাগটি মাপা ফলাফল। রেখাটি ৯৫% Wilson ব্যবধান: পরীক্ষার সেট ছোট বলে আসল হার এই রেখার যেকোনো জায়গায় হতে পারে, তাই রেখা যত চওড়া, নিশ্চয়তা তত কম।"
+}

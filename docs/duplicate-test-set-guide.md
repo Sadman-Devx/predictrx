@@ -52,7 +52,7 @@ Negative scenarios must have empty `expected_duplicate_generics` and `expected_k
 
 State **n next to every number** (`rule.md` §1). Report separately: recall on the positive scenarios (overall and per kind), false-alarm rate on the negative scenarios (especially look-alikes), the share of lists that could not be linked, and `known_limit` rows on their own. With 30 to 40 lists the intervals are wide; say so. Fill the row in `model-card.md` §4 only from a recorded run.
 
-Not built yet: the scorer that runs these cases through `resolve_brand` + `group_duplicates`. It is small once the file exists; it needs the brand table loaded in the database it runs on, and the kind / tier fields from `duplicate-therapy-rule-spec.md` §9 to score kinds.
+The scorer is built: `python manage.py run_duplicate_eval --path data/fixtures/duplicate_cases.csv` (dev split by default; `--split test --confirm-test --json <file>` reports the test split once and refuses to overwrite). It runs every list through the same `resolve_brand`, `group_duplicates` and certainty check as the app, so the numbers describe the brand table of the database it runs against: load it first and say which one in the report. It has been tested only on synthetic names; it has **not** been run on a pharmacist's set, because that set does not exist yet.
 
 ## 5. Status
 
@@ -62,3 +62,4 @@ Not built yet: the scorer that runs these cases through `resolve_brand` + `group
 | File received (`duplicate_cases.csv`) | PENDING |
 | `split` assigned before scoring | PENDING |
 | Shape check passes (`DUPLICATE_SET_COMPLETE=1`) | PENDING |
+| `run_duplicate_eval` dev run, then the test split once | PENDING |

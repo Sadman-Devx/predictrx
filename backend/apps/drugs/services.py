@@ -289,6 +289,32 @@ def resolve_brand(brand: str, strength: str | None = None) -> dict:
     return _cached("resolve", (raw.lower(), (strength or "").strip().lower()), lambda: _resolve_uncached(raw, strength))
 
 
+def duplicate_certainty(entry: dict) -> str:
+    """How sure is the link from what was entered to its generic: `confirmed` or `possible`, for ONE entry.
+
+    Rule (docs/duplicate-therapy-rule-spec.md section 5). `confirmed` only when the name resolves again to the SAME
+    drug the entry is linked to AND either the name is a generic name / alias (no brand mapping is involved) or it is an
+    exact brand match whose mapping row is `verified`. A spelling (fuzzy) match, an unverified brand row, a name that no
+    longer resolves, or a different drug all give `possible`. It reads the same cached index as `resolve_brand`, so it
+    follows an admin verifying a row at once, and it never raises.
+    Entry: {"drug_id", "name", "strength"}.
+    """
+    name = " ".join(str(entry.get("name") or "").split())
+    if not name:
+        return "possible"
+    try:
+        drug_id = int(entry.get("drug_id"))
+    except (TypeError, ValueError):
+        return "possible"
+    result = resolve_brand(name, " ".join(str(entry.get("strength") or "").split()) or None)
+    if result.get("status") != "resolved" or result.get("drug_id") != drug_id:
+        return "possible"
+    match_type = result.get("match_type")
+    if match_type == "generic" or (match_type == "exact" and result.get("verified") is True):
+        return "confirmed"
+    return "possible"
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # lookup_drug
 # ---------------------------------------------------------------------------------------------------------------

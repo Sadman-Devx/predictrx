@@ -178,6 +178,16 @@ class MedicationViewSet(
             return Medication.objects.none()
         return services.list_medications(self._get_patient())
 
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        if getattr(self, "action", None) == "list" and not getattr(self, "swagger_fake_view", False):
+            # Groups are computed ONCE for the whole list: row id -> "confirmed" | "possible".
+            context["duplicate_certainty"] = {
+                mid: group["certainty"]
+                for group in services.find_duplicates(self._get_patient()) for mid in group["medication_ids"]
+            }
+        return context
+
     @transaction.atomic
     def list(self, request, *args, **kwargs):
         patient = self._get_patient()

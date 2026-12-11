@@ -11,13 +11,16 @@ export function StackIcon({ size = 14 }: { size?: number }) {
   );
 }
 
-/** "Same medicine ×2": shown next to a row whose generic drug appears more than once in the list. */
-export function DuplicateBadge({ count }: { count: number }) {
+/**
+ * "Same medicine ×2": shown next to a row whose generic drug appears more than once in the list.
+ * `possible` (an unverified brand link or a spelling match somewhere in the group): "Possible duplicate ×2".
+ */
+export function DuplicateBadge({ count, possible = false }: { count: number; possible?: boolean }) {
   const { t } = useI18n();
   return (
-    <span className="dup-badge" title={t("dup.badge.title", { count })}>
+    <span className="dup-badge" title={t(possible ? "dup.badge.titlePossible" : "dup.badge.title", { count })}>
       <StackIcon />
-      {t("dup.badge", { count })}
+      {t(possible ? "dup.badge.possible" : "dup.badge", { count })}
     </span>
   );
 }

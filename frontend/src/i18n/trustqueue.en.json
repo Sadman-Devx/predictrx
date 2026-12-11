@@ -21,7 +21,7 @@
   "trust.limit.brands": "Local brand names are covered only by a small curated sample. A name that cannot be matched is shown as unresolved and is never guessed.",
   "trust.limit.labs": "Doses, timing and the patient's full history are not assessed. In the what-if simulation, lab values and vitals do not change a severity.",
   "trust.limit.norecord": "Public data is US- and China-centric. Local products and formulations may be missing and are shown as not found.",
-  "trust.limit.duplicates": "Repeated-medicine detection depends on the brand-to-generic mapping, and the brand mappings are still unverified drafts, so a repeat found through a brand name should be checked on the pack. Combination products and other forms of the same medicine may not be detected.",
+  "trust.limit.duplicates": "Repeated-medicine detection depends on the brand-to-generic mapping. While a mapping is unverified, or the match is only a spelling match, a repeat is shown as a possible duplicate: check the pack. Combination products and other forms of the same medicine may not be detected.",
   "trust.limit.synthetic": "The data in this demo is synthetic, and the system has not been clinically validated.",
 
   "trust.guard.title": "How a warning is made checkable",

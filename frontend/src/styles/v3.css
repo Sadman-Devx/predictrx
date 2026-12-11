@@ -17,6 +17,7 @@
   padding: var(--space-3); border: 1px solid var(--border-soft); border-radius: var(--radius-inner); background: var(--surface);
 }
 .dup-group-label { flex-basis: 100%; }
+.dup-line { flex-basis: 100%; margin: 0; }
 .dup-chips { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
 /* chip = rounded rectangle with a dashed edge; generic = solid pill: two different SHAPES */
 .dup-chip { padding: 4px 12px; border-radius: var(--radius-inner); border: 1px dashed var(--border-strong); background: var(--surface); overflow-wrap: anywhere; }

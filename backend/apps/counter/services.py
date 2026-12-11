@@ -21,7 +21,7 @@ from apps.analysis import results
 from apps.audit import services as audit
 from apps.drugs.duplicates import group_duplicates
 from apps.drugs.models import Drug, Interaction
-from apps.drugs.services import NO_RECORD_NOTE, SEVERITY_RANK
+from apps.drugs.services import NO_RECORD_NOTE, SEVERITY_RANK, duplicate_certainty
 
 from .models import CounterCheck
 
@@ -63,13 +63,15 @@ def compute_check(items: list[dict]) -> dict:
                 "reason": "unknown_drug" if item.get("drug_id") else "no_drug_selected",
             })
             continue
-        entries.append({"drug_id": drug.id, "generic_name": drug.generic_name, "name": typed or drug.generic_name})
+        entries.append({"drug_id": drug.id, "generic_name": drug.generic_name, "name": typed or drug.generic_name,
+                        "strength": (item.get("strength") or "").strip()})
         names = typed_by_drug.setdefault(drug.id, [])
         if typed and typed not in names:
             names.append(typed)
 
     duplicates = [
-        {k: v for k, v in g.items() if k != "medication_ids"} for g in group_duplicates(entries)
+        {k: v for k, v in g.items() if k != "medication_ids"}
+        for g in group_duplicates(entries, certainty_of=duplicate_certainty)
     ]
 
     known = sorted({e["drug_id"] for e in entries})

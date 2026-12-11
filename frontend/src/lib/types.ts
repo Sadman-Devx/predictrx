@@ -211,6 +211,8 @@ export interface Medication {
   resolution_status: ResolutionStatus;
   /** The generic drug this row is linked to (null = not linked). Two rows with the same id are the same medicine. */
   drug_id?: number | null;
+  /** Set on the list only: whether this row's duplicate group is `confirmed` or `possible`; null = not in a group. */
+  duplicate_certainty?: DuplicateCertainty | null;
   created_at: string;
 }
 
@@ -275,6 +277,11 @@ export interface SnapshotMedication {
   source: string;
 }
 
+/** What kind of repeat a group is (docs/duplicate-therapy-rule-spec.md section 3). */
+export type DuplicateKind = "same_entry" | "different_brand" | "different_strength";
+/** `confirmed` only when every entry reached its generic by a verified brand row or by the generic name. */
+export type DuplicateCertainty = "confirmed" | "possible";
+
 /** The same generic medicine entered 2+ times (GET /api/analysis/{id}/ `duplicate_therapy`; staff view). */
 export interface DuplicateGroup {
   drug_id: number;
@@ -283,6 +290,9 @@ export interface DuplicateGroup {
   medication_ids: number[];
   /** Names exactly as entered (brand names, spellings). */
   entered_names: string[];
+  /** Additive: absent on an older server. */
+  kinds?: DuplicateKind[];
+  certainty?: DuplicateCertainty;
 }
 
 /** A medicine the pipeline could not resolve: shown as "not checked", never hidden. */
