@@ -28,6 +28,12 @@ export interface DashboardSummary {
     patient_code: string;
     at: string;
   }>;
+  /** Length of the window the two fields below cover, in days (backend TREND_DAYS). */
+  trend_days: number;
+  /** One point per local day for the last `trend_days` days, oldest first, zero-filled. `date` is YYYY-MM-DD. */
+  analysis_trend: Array<{ date: string; count: number }>;
+  /** Findings by severity across the owner's analyses started in the same window. */
+  severity_distribution: Record<Severity, number>;
 }
 
 export type FollowUpTaskType =
