@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
-from .family_views import FamilyPatientListView, FamilyPatientSummaryView
+from .family_views import FamilyPatientListView, FamilyPatientSummaryView, FamilyPatientTimelineView
 from .views import (
     ConsentBannerView,
     ConsentListCreateView,
@@ -33,5 +33,6 @@ urlpatterns = [
     # Day 9 — family (NRB) read-only view (role: family)
     path("family/patients/", FamilyPatientListView.as_view(), name="family-patients"),
     path("family/patients/<int:pk>/summary/", FamilyPatientSummaryView.as_view(), name="family-patient-summary"),
+    path("family/patients/<int:pk>/timeline/", FamilyPatientTimelineView.as_view(), name="family-patient-timeline"),
     path("patients/<int:patient_pk>/", include(medication_router.urls)),
 ]

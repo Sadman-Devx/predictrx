@@ -1,0 +1,17 @@
+{
+  "dashboard.charts.label": "Activity charts",
+  "dashboard.trend.title": "Analyses, last {{days}} days",
+  "dashboard.trend.total": "{{n}} analyses in total",
+  "dashboard.trend.peak": "Busiest day: {{n}}",
+  "dashboard.trend.empty": "No analyses were started in this period.",
+  "dashboard.trend.aria": "Bar chart of analyses started per day over the last {{days}} days. {{total}} in total; the busiest day had {{peak}}.",
+  "dashboard.trend.point": "{{date}}: {{n}}",
+  "dashboard.trend.today": "Today",
+  "dashboard.sevdist.title": "Findings by severity, last {{days}} days",
+  "dashboard.sevdist.hint": "Across all your patients' analyses in this period.",
+  "dashboard.sevdist.empty": "No findings in this period.",
+  "dashboard.sevdist.aria": "Findings by severity",
+  "trust.eval.col.chart": "95% interval",
+  "trust.eval.chart.aria": "{{label}}: {{value}}, 95% interval {{range}}",
+  "trust.eval.chart.hint": "The dark mark is the measured result. The line is the 95% Wilson interval: with a small test set the true rate could be anywhere on that line, so a wide line means \"we are less sure\"."
+}

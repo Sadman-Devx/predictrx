@@ -25,6 +25,8 @@ from .serializers import (
     FamilyLinkCreateSerializer,
     FamilyLinkListSerializer,
     FamilyLinkSerializer,
+    FamilyLinkUpdateSerializer,
+    MedicationCreatedSerializer,
     MedicationSerializer,
     PatientAnalysisHistorySerializer,
     PatientSerializer,
@@ -176,6 +178,16 @@ class MedicationViewSet(
             return Medication.objects.none()
         return services.list_medications(self._get_patient())
 
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        if getattr(self, "action", None) == "list" and not getattr(self, "swagger_fake_view", False):
+            # Groups are computed ONCE for the whole list: row id -> "confirmed" | "possible".
+            context["duplicate_certainty"] = {
+                mid: group["certainty"]
+                for group in services.find_duplicates(self._get_patient()) for mid in group["medication_ids"]
+            }
+        return context
+
     @transaction.atomic
     def list(self, request, *args, **kwargs):
         patient = self._get_patient()
@@ -185,14 +197,19 @@ class MedicationViewSet(
         audit.record(request, audit.MEDICATION_LIST, patient=patient, count=count)
         return response
 
+    @extend_schema(responses={201: MedicationCreatedSerializer})
     @transaction.atomic
     def create(self, request, *args, **kwargs):
         patient = self._get_patient()
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         medication = services.add_medication(patient, serializer.validated_data)
-        audit.record(request, audit.MEDICATION_CREATE, patient=patient, obj=medication)
-        return Response(self.get_serializer(medication).data, status=status.HTTP_201_CREATED)
+        # Entry-time hint: the same generic drug is now in the list more than once. Only a hint (the row is saved either way).
+        hint = services.duplicate_hint(patient, medication)
+        audit.record(request, audit.MEDICATION_CREATE, patient=patient, obj=medication, duplicate_hint=hint is not None)
+        body = dict(self.get_serializer(medication).data)
+        body["duplicate_hint"] = hint  # additive: null when there is no duplicate
+        return Response(body, status=status.HTTP_201_CREATED)
 
 
 # ------------------------------------------------------------------------------------------------ consent
@@ -341,3 +358,15 @@ class FamilyLinkDetailView(APIView):
             audit.record(request, audit.FAMILY_LINK, patient=patient, obj=link, op="unlink",
                          family_user_id=link.family_user_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(tags=["Family"], request=FamilyLinkUpdateSerializer, responses=FamilyLinkSerializer)
+    def patch(self, request, patient_pk, pk):
+        serializer = FamilyLinkUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        enabled = serializer.validated_data["notify_enabled"]
+        with transaction.atomic():
+            patient = services.get_owned_patient(request.user, patient_pk, lock=True)
+            link = services.set_family_notify(patient, pk, enabled)
+            audit.record(request, audit.FAMILY_LINK, patient=patient, obj=link,
+                         op="notify_on" if enabled else "notify_off", family_user_id=link.family_user_id)
+        return Response(FamilyLinkSerializer(link).data)

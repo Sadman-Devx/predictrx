@@ -13,11 +13,17 @@ const EVENT_LABELS: Record<NotificationEvent, MessageKey> = {
   scan_failed: "notifications.scanFailed",
   analysis_ready: "notifications.analysisReady",
   analysis_failed: "notifications.analysisFailed",
+  family_attention: "notifications.family_attention",
+  family_notice: "notifications.family_notice",
 };
 
 const POLL_INTERVAL_MS = 30_000;
 
 function targetFor(notification: NotificationItem): string | null {
+  // Family alerts open the shared patient's summary (the server lets the family user in only while the link is usable).
+  if (notification.event === "family_attention" || notification.event === "family_notice") {
+    return notification.patient_id !== null ? `/family/${notification.patient_id}` : null;
+  }
   if (notification.scan_id !== null && notification.patient_id !== null) {
     const params = new URLSearchParams({
       patient: String(notification.patient_id),
@@ -31,6 +37,8 @@ function targetFor(notification: NotificationItem): string | null {
 
 export function NotificationBell() {
   const { user } = useAuth();
+  // Clinicians see their scan / analysis events; family members see their alert events (F3.3).
+  const hasInbox = user?.role === "doctor" || user?.role === "pharmacist" || user?.role === "family";
   const { t, lang } = useI18n();
   const navigate = useNavigate();
   const centerRef = useRef<HTMLDivElement>(null);
@@ -55,7 +63,7 @@ export function NotificationBell() {
   }, []);
 
   useEffect(() => {
-    if (user?.role !== "doctor" && user?.role !== "pharmacist") return;
+    if (!hasInbox) return;
     void load();
     const interval = window.setInterval(() => void load(), POLL_INTERVAL_MS);
     const onFocus = () => void load();
@@ -64,7 +72,7 @@ export function NotificationBell() {
       window.clearInterval(interval);
       window.removeEventListener("focus", onFocus);
     };
-  }, [load, user?.role]);
+  }, [load, hasInbox]);
 
   useEffect(() => {
     if (!open) return;
@@ -82,7 +90,7 @@ export function NotificationBell() {
     };
   }, [open]);
 
-  if (user?.role !== "doctor" && user?.role !== "pharmacist") return null;
+  if (!hasInbox) return null;
 
   async function openNotification(notification: NotificationItem) {
     const target = targetFor(notification);

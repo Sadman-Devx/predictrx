@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import "../../styles/family-links.css";
+import "../../styles/v3.css";
 import { useI18n, type MessageKey } from "../../i18n";
 import { activeConsent, consentsOf } from "../../lib/consent";
+import { formatWhen } from "../../lib/format";
 import {
   familyLinkErrorKey,
   inviteFamilyMember,
   listFamilyLinks,
+  setFamilyNotify,
   unlinkFamilyMember,
   type FamilyLinkRow,
 } from "../../lib/familyLinks";
@@ -28,7 +31,7 @@ type Notice = { key: MessageKey; vars?: Record<string, string> } | null;
  * The invitation email carries no patient information (backend/apps/patients/invites.py).
  */
 export function FamilyLinksPanel({ patient }: Props) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
 
   // ---- is a family-view consent active? ("unknown" = the server did not send the consent list) ----
   const consents = consentsOf(patient);
@@ -71,6 +74,24 @@ export function FamilyLinksPanel({ patient }: Props) {
   const [error, setError] = useState<MessageKey | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [confirmId, setConfirmId] = useState<number | null>(null);
+  // F3.4: the consent confirmation must be ticked before the alert email can be switched ON. Switching OFF needs nothing.
+  const [consentTicked, setConsentTicked] = useState<Set<number>>(new Set());
+  const [notifyError, setNotifyError] = useState<number | null>(null);
+
+  async function onToggleNotify(row: FamilyLinkRow, enabled: boolean) {
+    if (busy) return;
+    setBusy(true);
+    setNotifyError(null);
+    try {
+      const updated = await setFamilyNotify(patient.id, row.id, enabled);
+      if (updated) setLinks((rows) => rows.map((r) => (r.id === updated.id ? updated : r)));
+      else await load();
+    } catch {
+      setNotifyError(row.id);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const formLocked = consentState === "missing";
   const canSend = !busy && !formLocked && email.trim() !== "" && relationship.trim() !== "";
@@ -165,6 +186,58 @@ export function FamilyLinksPanel({ patient }: Props) {
                     </button>
                   )}
                 </div>
+
+                {row.is_active && (
+                  <div className="fam-notify">
+                    <p><strong>{t("family.links.notify.label")}</strong> · {t(row.notify_enabled ? "family.links.notify.on" : "family.links.notify.off")}</p>
+                    <p className="muted small">{t("family.links.notify.hint")}</p>
+
+                    {!row.notify_enabled && (
+                      /* L3.3 consent wording: DRAFT, needs clinician review before release (see i18n/v2 keys family.links.notify.consent). */
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={consentTicked.has(row.id)}
+                          disabled={busy}
+                          onChange={(e) =>
+                            setConsentTicked((s) => {
+                              const next = new Set(s);
+                              if (e.target.checked) next.add(row.id);
+                              else next.delete(row.id);
+                              return next;
+                            })
+                          }
+                        />
+                        <span>{t("family.links.notify.consent")}</span>
+                      </label>
+                    )}
+                    {!row.notify_enabled && !consentTicked.has(row.id) && (
+                      <p className="muted small">{t("family.links.notify.consentNeeded")}</p>
+                    )}
+
+                    <div>
+                      <button
+                        type="button"
+                        className="btn secondary"
+                        disabled={busy || (!row.notify_enabled && !consentTicked.has(row.id))}
+                        aria-pressed={row.notify_enabled}
+                        onClick={() => void onToggleNotify(row, !row.notify_enabled)}
+                      >
+                        {t(row.notify_enabled ? "family.links.notify.turnOff" : "family.links.notify.turnOn", { name: title })}
+                      </button>
+                    </div>
+
+                    {notifyError === row.id && <p className="alert" role="alert">{t("family.links.notify.error")}</p>}
+
+                    <p className="muted small">
+                      {row.last_alert_at
+                        ? t("family.links.lastAlert", { when: formatWhen(row.last_alert_at, lang) })
+                        : t("family.links.lastAlert.never")}
+                      {" · "}
+                      {t("family.links.lastAlert.note")}
+                    </p>
+                  </div>
+                )}
 
                 {asking && (
                   <div className="fl-confirm" role="group" aria-label={t("family.links.unlink.ask")}>

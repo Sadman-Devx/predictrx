@@ -104,3 +104,36 @@ def test_dashboard_summary_counts_only_open_and_overdue_followups(
     assert response.status_code == 200
     assert response.json()["pending_followups"] == 3
     assert response.json()["overdue_followups"] == 1
+
+
+@pytest.mark.django_db
+def test_dashboard_summary_trend_and_severity_are_owner_scoped_and_windowed(auth_client, doctor, other_doctor):
+    from apps.analysis.models import RiskFinding
+    from apps.drugs.models import Drug
+
+    patient = _patient(doctor, "PX-TREND-A")
+    other_patient = _patient(other_doctor, "PX-TREND-X")
+    now = timezone.now()
+    evidence = [{"type": "interaction", "id": 1, "source": "test"}]
+    drug_a = Drug.objects.create(generic_name="trendalpha")
+    drug_b = Drug.objects.create(generic_name="trendbeta")
+
+    today_run = AnalysisRun.objects.create(patient=patient, idempotency_key="trend-today", started_at=now)
+    AnalysisRun.objects.create(patient=patient, idempotency_key="trend-today-2", started_at=now)
+    old_run = AnalysisRun.objects.create(patient=patient, idempotency_key="trend-old", started_at=now - timedelta(days=45))
+    AnalysisRun.objects.create(patient=patient, idempotency_key="trend-queued")  # never started: not on the chart
+    other_run = AnalysisRun.objects.create(patient=other_patient, idempotency_key="trend-other", started_at=now)
+
+    RiskFinding.objects.create(run=today_run, drug_a=drug_a, drug_b=drug_b, severity="major", evidence=evidence)
+    RiskFinding.objects.create(run=today_run, drug_a=drug_a, drug_b=drug_b, severity="minor", evidence=evidence)
+    RiskFinding.objects.create(run=today_run, drug_a=drug_a, drug_b=drug_b, severity="unknown")
+    RiskFinding.objects.create(run=old_run, drug_a=drug_a, drug_b=drug_b, severity="major", evidence=evidence)
+    RiskFinding.objects.create(run=other_run, drug_a=drug_a, drug_b=drug_b, severity="moderate", evidence=evidence)
+
+    body = auth_client(doctor).get("/api/dashboard/summary/").json()
+
+    assert body["trend_days"] == 30
+    assert len(body["analysis_trend"]) == 30
+    assert body["analysis_trend"][-1] == {"date": timezone.localdate().isoformat(), "count": 2}
+    assert sum(point["count"] for point in body["analysis_trend"]) == 2
+    assert body["severity_distribution"] == {"major": 1, "moderate": 0, "minor": 1, "unknown": 1}

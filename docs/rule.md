@@ -18,6 +18,13 @@ Each rule says what to avoid and gives the reason. A rule without a reason gets 
 - **Never hide a Verifier `conflict` or `unverified` result.** Disagreement between agents and the table is
   information the doctor needs.
 - **Never invent or auto-fill a brand→generic match.** Low confidence = `unresolved` and ask the user.
+- **Never state a duplicate as certain when the brand mapping behind it is unverified or a spelling match.** Say
+  "possible duplicate, check the pack". Plain wording only when every entry of the group is verified (or entered by its
+  generic name). Spec: `duplicate-therapy-rule-spec.md`.
+- **Duplicate and class-overlap texts are fixed templates.** No dosing, no maximum dose, no "safe", no strength values,
+  and no brand names outside the staff view. A class overlap is its own label with lower certainty, and exists only
+  from a pharmacist-verified class table that names its source. Every wording line needs a named pharmacist/clinician
+  sign-off before it is shown to users.
 - **Never skip the human confirmation step after OCR.** A misread drug name corrupts everything downstream.
 - **Never quote accuracy, recall, or time-saved numbers that were not produced by a recorded run.**
   State the test-set size next to every number.
@@ -46,6 +53,12 @@ Each rule says what to avoid and gives the reason. A rule without a reason gets 
   `.env.example` shows the shape without values.
 - **Never expose prescription images through public URLs.** Private storage, short retention (`retain_until`).
 - **Never show a family user anything without an active `Consent` + `FamilyLink`.** Check on every request.
+- **A family alert e-mail carries no health detail** (no patient code, name, medicine, severity or count) and only
+  says that there is an update to see after signing in. It is opt-in per link (default OFF), the link is re-checked
+  when the e-mail is sent, and there is a per-recipient daily cap. Policy: `family-alerts.md`.
+- **Counter checks keep numbers only.** No typed name, no drug id, no customer data. Storing even an aggregate of
+  unresolved brand names is a separate decision (`decisions/ADR-001-unresolved-brand-aggregate.md`) and is off until
+  it is approved.
 - **Every patient-data read, analysis, family view and consent change writes an `AuditLog` entry.**
   Features that skip the audit trail are not done.
 - **Avoid logging PII.** Logs and traces store redacted summaries only.
@@ -84,6 +97,11 @@ Each rule says what to avoid and gives the reason. A rule without a reason gets 
   for medical-care decisions. Keep that caution visible.
 - **Never load a brand-mapping row without a traceable source reference and access date.** Keep `verified=false`
   until a pharmacist/mentor reviews the row; a source label alone is not provenance.
+- **A duplicate built on an unverified brand row is only a "possible duplicate".** Every row in
+  `data/brands/brand_mapping.csv` is `verified=false` today, so no brand-based duplicate is certain until a
+  pharmacist reviews the rows.
+- **Never quote a price or start a paid pilot while a non-commercial source (DDInter) sits in the data path** unless
+  the licence question is settled in writing. A free, clearly-labelled prototype pilot is a different thing.
 - **Avoid scraping sites whose terms prohibit it.** Check terms first; prefer official downloads/APIs.
 - **Never overwrite loaded data without `content_hash` dedupe and a recorded fetch date.**
 - **Avoid re-running the whole ingest on every deploy.** Make loads idempotent and run on demand.
@@ -93,6 +111,8 @@ Each rule says what to avoid and gives the reason. A rule without a reason gets 
 - **Never fabricate demo output or metrics.** Simulated data is labelled simulated (the IoT code tags
   `source: simulated`). Pre-recorded fallback clips must be real runs.
 - **Never claim an NRB or mentor contribution that did not happen.** Document only real contributions.
+- **Never write up a pharmacist test, pharmacy pilot or family pilot that was not carried out.** Logs and templates stay
+  empty until real sessions fill them; report counts with n, never an invented percentage.
 - **Never hide AI-tool usage.** Document Cursor/LLM usage, data sources and the AI-DLC process.
 - **Avoid submitting on the last hour.** Submit on the morning of 20 Nov or earlier.
 - **Never skip the portal checklist** (links, notes minimum length, MCP documentation, tunnel notes).

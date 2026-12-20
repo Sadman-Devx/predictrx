@@ -14,7 +14,9 @@
 .interaction-map-heading h2,
 .interaction-map-heading p,
 .interaction-map-safety,
-.interaction-map-empty {
+.interaction-map-empty,
+.interaction-map-hint,
+.interaction-map-hidden {
   margin: 0;
 }
 
@@ -29,6 +31,65 @@
   border-radius: var(--radius-pill);
   color: var(--ink-muted);
   font-size: var(--fs-small);
+}
+
+/* ---------- severity filter chips + verification legend ---------- */
+.interaction-map-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.interaction-map-chip,
+.interaction-map-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.interaction-map-chip[aria-pressed="true"] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.interaction-map-chip[aria-pressed="false"] {
+  border-style: dashed;
+  color: var(--ink-muted);
+}
+
+.interaction-map-chip[aria-pressed="false"] .interaction-map-legend-line {
+  opacity: 0.4;
+}
+
+.interaction-map-chip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.interaction-map-chip-count {
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+.interaction-map-chip:focus-visible,
+.interaction-map-reset:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.interaction-map-reset {
+  border-color: var(--primary);
+  font-weight: 700;
 }
 
 .interaction-map-legend {
@@ -51,13 +112,26 @@
   border-top: 3px solid var(--ink-muted);
 }
 
-.interaction-map-legend-line.severity-major { border-color: var(--sev-major); }
-.interaction-map-legend-line.severity-moderate { border-color: var(--sev-moderate); }
+.interaction-map-legend-line.severity-major { border-color: var(--sev-major); border-top-width: 5px; }
+.interaction-map-legend-line.severity-moderate { border-color: var(--sev-moderate); border-top-width: 4px; }
 .interaction-map-legend-line.severity-minor { border-color: var(--sev-minor); }
-.interaction-map-legend-line.severity-unknown { border-color: var(--sev-unknown); }
+.interaction-map-legend-line.severity-unknown { border-color: var(--sev-unknown); border-top-width: 2px; }
 .interaction-map-legend-line.verification-unverified { border-top-style: dashed; }
 .interaction-map-legend-line.verification-conflict { border-top-style: dotted; border-top-width: 4px; }
 
+.interaction-map-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- canvas ---------- */
 .interaction-map-scroll {
   max-width: 100%;
   overflow: auto;
@@ -75,16 +149,27 @@
   height: auto;
 }
 
+/* ---------- lines ---------- */
 .interaction-map-edge {
   color: var(--ink-muted);
   cursor: pointer;
   text-decoration: none;
+  transition: opacity 0.15s;
+}
+
+/* An SVG <a> gets the global link colour; without this the line (stroke: currentColor) ignored the severity colour. */
+.interaction-map-edge a {
+  color: inherit;
+  text-decoration: none;
+  outline: none;
 }
 
 .interaction-map-edge-line {
   stroke: currentColor;
   stroke-width: 3;
+  stroke-linecap: round;
   vector-effect: non-scaling-stroke;
+  transition: stroke-width 0.15s;
 }
 
 .interaction-map-edge-hit {
@@ -95,48 +180,87 @@
 
 .interaction-map-edge:hover .interaction-map-edge-line,
 .interaction-map-edge:focus-within .interaction-map-edge-line {
-  stroke-width: 5;
+  stroke-width: 7;
+}
+
+.interaction-map-edge a:focus-visible .interaction-map-edge-line {
+  stroke-width: 8;
 }
 
 .interaction-map-edge.severity-major { color: var(--sev-major); }
 .interaction-map-edge.severity-moderate { color: var(--sev-moderate); }
 .interaction-map-edge.severity-minor { color: var(--sev-minor); }
 .interaction-map-edge.severity-unknown { color: var(--sev-unknown); }
+.interaction-map-edge.severity-major .interaction-map-edge-line { stroke: var(--sev-major); stroke-width: 5; }
+.interaction-map-edge.severity-moderate .interaction-map-edge-line { stroke: var(--sev-moderate); stroke-width: 4; }
+.interaction-map-edge.severity-minor .interaction-map-edge-line { stroke: var(--sev-minor); stroke-width: 3; }
+.interaction-map-edge.severity-unknown .interaction-map-edge-line { stroke: var(--sev-unknown); stroke-width: 2; }
 .interaction-map-edge.verification-unverified .interaction-map-edge-line { stroke-dasharray: 8 5; }
 .interaction-map-edge.verification-conflict .interaction-map-edge-line { stroke-dasharray: 2 5; stroke-width: 4; }
 
-.interaction-map-edge-label {
+.interaction-map-edge.is-dim { opacity: 0.14; }
+
+/* text tag on major / moderate lines */
+.interaction-map-tag rect {
+  fill: var(--surface);
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.interaction-map-tag text {
   fill: var(--ink);
-  stroke: var(--bg);
-  stroke-width: 5px;
-  paint-order: stroke;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   pointer-events: none;
 }
 
-.interaction-map-node rect {
+/* ---------- medicines ---------- */
+.interaction-map-node {
+  cursor: pointer;
+  outline: none;
+  transition: opacity 0.15s;
+}
+
+.interaction-map-node .interaction-map-node-box {
   fill: var(--surface);
   stroke: var(--primary);
   stroke-width: 2;
   filter: drop-shadow(0 2px 4px rgb(20 32 45 / 12%));
 }
 
-.interaction-map-node.state-not_checked rect {
+.interaction-map-node.state-not_checked .interaction-map-node-box {
   fill: var(--sev-unknown-soft);
   stroke: var(--sev-unknown);
   stroke-dasharray: 6 4;
 }
 
+.interaction-map-node.is-pinned .interaction-map-node-box {
+  fill: var(--primary-soft);
+  stroke-width: 4;
+}
+
+.interaction-map-node:hover .interaction-map-node-box {
+  stroke-width: 3.5;
+}
+
+.interaction-map-node:focus-visible .interaction-map-node-box {
+  stroke-width: 5;
+  stroke-dasharray: none;
+}
+
+.interaction-map-node.is-dim { opacity: 0.4; }
+
 .interaction-map-node-label {
   fill: var(--ink);
   font-size: 14px;
   font-weight: 700;
+  pointer-events: none;
 }
 
 .interaction-map-node-detail {
   fill: var(--ink-muted);
   font-size: 11px;
+  pointer-events: none;
 }
 
 .interaction-map-safety {
@@ -148,5 +272,13 @@
 @media (max-width: 560px) {
   .interaction-map-heading {
     flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .interaction-map-edge,
+  .interaction-map-edge-line,
+  .interaction-map-node {
+    transition: none;
   }
 }

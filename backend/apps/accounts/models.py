@@ -47,6 +47,8 @@ class User(AbstractUser):
     role = models.CharField(max_length=12, choices=ROLES, default="doctor")
     display_name = models.CharField(max_length=150, blank=True)
     preferred_language = models.CharField(max_length=5, default="bn")
+    # IANA name such as "Asia/Dhaka" (validated in the serializer, see timezones.py). Blank = use settings.TIME_ZONE.
+    timezone = models.CharField(max_length=64, blank=True, default="")
     # True once the owner opened the emailed link (or the mailbox was proven another way: reset link, Google/LinkedIn).
     email_verified = models.BooleanField(default=False)
     email_otp_hash = models.CharField(max_length=64, blank=True, default="")

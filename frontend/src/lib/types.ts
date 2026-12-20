@@ -28,6 +28,12 @@ export interface DashboardSummary {
     patient_code: string;
     at: string;
   }>;
+  /** Length of the window the two fields below cover, in days (backend TREND_DAYS). */
+  trend_days: number;
+  /** One point per local day for the last `trend_days` days, oldest first, zero-filled. `date` is YYYY-MM-DD. */
+  analysis_trend: Array<{ date: string; count: number }>;
+  /** Findings by severity across the owner's analyses started in the same window. */
+  severity_distribution: Record<Severity, number>;
 }
 
 export type FollowUpTaskType =
@@ -58,7 +64,14 @@ export interface FollowUpTaskCreate {
 
 export type FollowUpTaskUpdate = Partial<Pick<FollowUpTask, "status" | "due_date">>;
 
-export type NotificationEvent = "scan_ready" | "scan_failed" | "analysis_ready" | "analysis_failed";
+export type NotificationEvent =
+  | "scan_ready"
+  | "scan_failed"
+  | "analysis_ready"
+  | "analysis_failed"
+  /** Family accounts only: a finished analysis of a shared patient needs attention / has a notice. */
+  | "family_attention"
+  | "family_notice";
 
 export interface NotificationItem {
   id: number;
@@ -83,6 +96,8 @@ export interface User {
   preferred_language: string;
   /** False until the emailed link was opened. */
   email_verified?: boolean;
+  /** IANA time zone the person chose (null / absent = the server default). */
+  timezone?: string | null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -200,6 +215,10 @@ export interface Medication {
   strength: string;
   frequency: string;
   resolution_status: ResolutionStatus;
+  /** The generic drug this row is linked to (null = not linked). Two rows with the same id are the same medicine. */
+  drug_id?: number | null;
+  /** Set on the list only: whether this row's duplicate group is `confirmed` or `possible`; null = not in a group. */
+  duplicate_certainty?: DuplicateCertainty | null;
   created_at: string;
 }
 
@@ -262,6 +281,24 @@ export interface SnapshotMedication {
   generic_name: string | null;
   resolution_status: string;
   source: string;
+}
+
+/** What kind of repeat a group is (docs/duplicate-therapy-rule-spec.md section 3). */
+export type DuplicateKind = "same_entry" | "different_brand" | "different_strength";
+/** `confirmed` only when every entry reached its generic by a verified brand row or by the generic name. */
+export type DuplicateCertainty = "confirmed" | "possible";
+
+/** The same generic medicine entered 2+ times (GET /api/analysis/{id}/ `duplicate_therapy`; staff view). */
+export interface DuplicateGroup {
+  drug_id: number;
+  generic_name: string | null;
+  count: number;
+  medication_ids: number[];
+  /** Names exactly as entered (brand names, spellings). */
+  entered_names: string[];
+  /** Additive: absent on an older server. */
+  kinds?: DuplicateKind[];
+  certainty?: DuplicateCertainty;
 }
 
 /** A medicine the pipeline could not resolve: shown as "not checked", never hidden. */
@@ -329,6 +366,7 @@ export interface AnalysisRunStatus {
   summary?: DoctorSummary | null;
   gaps?: AnalysisGap[] | null;
   interaction_map?: InteractionMap | null;
+  duplicate_therapy?: DuplicateGroup[] | null;
   /** Names of guardrail checks that replaced or changed some text. Shown to the doctor, never hidden. */
   guardrail_violations?: string[] | null;
 }

@@ -8,6 +8,8 @@ export interface ResolvedMedication {
   status: "resolved";
   input: string;
   generic: string;
+  /** The generic drug's id (additive field; absent on an older server). Two rows with the same id are the same medicine. */
+  drug_id?: number;
   confidence: number; // 0..1 — ALWAYS shown together with its basis (match_type + source + verified)
   verified: boolean; // true only after a pharmacist/mentor reviewed the mapping row
   source: string;
@@ -35,6 +37,7 @@ export interface DrugSuggestion {
   type: "brand" | "generic";
   name: string;
   generic: string;
+  drug_id?: number;
   strength: string;
   dosage_form: string;
   verified: boolean;

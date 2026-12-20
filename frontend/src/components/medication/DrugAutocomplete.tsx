@@ -9,6 +9,8 @@ interface Props {
   /** Enter pressed on free text with no highlighted suggestion: the caller resolves it (never guessed here). */
   onSubmitText: (text: string) => void;
   disabled?: boolean;
+  /** Put the cursor in the box when it appears (the pharmacy counter is keyboard-first). */
+  autoFocus?: boolean;
   /** Optional wording for screens that reuse the box for another job (the What-if tab). Defaults are the medicine-entry texts. */
   label?: string;
   placeholder?: string;
@@ -16,7 +18,7 @@ interface Props {
 }
 
 /** WAI-ARIA 1.2 combobox with a listbox popup. Brand and generic names are searched together. */
-export function DrugAutocomplete({ onPick, onSubmitText, disabled, label, placeholder, actionLabel }: Props) {
+export function DrugAutocomplete({ onPick, onSubmitText, disabled, autoFocus, label, placeholder, actionLabel }: Props) {
   const { t } = useI18n();
   const uid = useId();
   const listId = `${uid}-list`;
@@ -74,6 +76,7 @@ export function DrugAutocomplete({ onPick, onSubmitText, disabled, label, placeh
           maxLength={120}
           value={text}
           disabled={disabled}
+          autoFocus={autoFocus}
           placeholder={placeholder ?? t("med.search.placeholder")}
           onChange={(e) => {
             setText(e.target.value);

@@ -1,0 +1,57 @@
+/* Doctor dashboard charts: analyses per day + findings by severity. Tokens only (styles/tokens.css).
+   Colour is never alone: the severity bar has a legend with a shape badge, a word and a count. */
+
+.dashboard-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.dashboard-charts > .dashboard-chart + .dashboard-chart { margin-top: 0; }
+
+.dashboard-chart { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
+
+.dashboard-chart-head { display: grid; gap: var(--space-1); }
+.dashboard-chart-head h2 { margin: 0; font-size: var(--fs-section); }
+.dashboard-chart-head p { margin: 0; }
+
+/* ---- analyses per day ---- */
+.dashboard-trend { display: block; width: 100%; height: 96px; }
+.dashboard-trend-axis { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.dashboard-trend-bar { fill: var(--primary); }
+.dashboard-trend-bar:hover { fill: var(--primary-hover); }
+.dashboard-trend-bar.is-zero { fill: var(--track); }
+
+.dashboard-trend-labels { display: flex; justify-content: space-between; margin-top: calc(-1 * var(--space-2)); }
+
+/* ---- findings by severity ---- */
+.dashboard-sevbar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+
+.dashboard-sevbar-seg { min-width: 4px; }
+.dashboard-sevbar-seg.seg-major { background: var(--sev-major); }
+.dashboard-sevbar-seg.seg-moderate { background: var(--sev-moderate); }
+.dashboard-sevbar-seg.seg-minor { background: var(--sev-minor); }
+.dashboard-sevbar-seg.seg-unknown { background: var(--sev-unknown); }
+
+.dashboard-sevlegend {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-sevlegend li { display: flex; align-items: center; gap: var(--space-2); }
+.dashboard-sevlegend li strong { margin-left: auto; }
+.dashboard-sevlegend li .small { min-width: 3.5ch; text-align: right; }
+
+@media (max-width: 760px) {
+  .dashboard-charts { grid-template-columns: minmax(0, 1fr); }
+}

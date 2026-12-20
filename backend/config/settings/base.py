@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "apps.evaluation",
     "apps.audit",
     "apps.vitals",  # ESP32 ingest — roadmap module
+    "apps.counter",  # pharmacy-counter quick check (aggregate numbers only, no patient data)
 ]
 
 MIDDLEWARE = [
@@ -145,6 +146,8 @@ REST_FRAMEWORK = {
         "twin": "60/hour",  # what-if simulation (database only, no LLM)
         "twin_read": "120/min",  # scenario detail + history reads
         "drug_lookup": "120/min",  # resolve + autocomplete (no LLM, cheap)
+        "counter_check": "300/hour",  # pharmacy-counter check (database only, no LLM)
+        "family_timeline": "60/min",  # family read of a patient's analysis timeline
     },
     # How many reverse proxies sit in front of Django (Cloudflare Tunnel = 1). Needed so throttles and the audit log see
     # the real client IP instead of the proxy's. 0 = trust REMOTE_ADDR only. Never set it higher than the truth:
@@ -259,6 +262,10 @@ SCAN_MAX_UPLOAD_BYTES = env.int("SCAN_MAX_UPLOAD_BYTES", default=8 * 1024 * 1024
 SCAN_DEDUPE_WINDOW_SECONDS = env.int("SCAN_DEDUPE_WINDOW_SECONDS", default=600)  # same image twice = one scan
 SCAN_STUCK_MINUTES = env.int("SCAN_STUCK_MINUTES", default=10)  # queued/processing longer than this -> failed
 DISCLAIMER_VERSION = "v1"
+# Counter check (POST /api/counter/check/): how many medicines one request may hold (pairs grow with the square).
+COUNTER_CHECK_MAX_ITEMS = env.int("COUNTER_CHECK_MAX_ITEMS", default=10)
+# Family alert e-mails: at most this many per recipient per (their own) calendar day. 0 = never e-mail.
+FAMILY_EMAIL_DAILY_CAP = env.int("FAMILY_EMAIL_DAILY_CAP", default=3)
 
 # ---------- Admin skin (django-unfold) ----------
 # Palette = design.md primary (#0F5C63). Only read when "unfold" is installed.

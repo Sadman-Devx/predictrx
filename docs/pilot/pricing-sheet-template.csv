@@ -1,0 +1,9 @@
+line_item,unit,what_it_covers,our_cost_basis,our_cost,price_to_pharmacy,note
+Server hosting,per month,the VM that runs the backend and database,<FILL: from the real bill>,<FILL>,<FILL>,
+Domain and TLS,per year,,<FILL>,<FILL>,<FILL>,
+E-mail sending,per month,family alert e-mails only (the counter sends none),<FILL>,<FILL>,<FILL>,
+AI model calls,per check,none for the counter check (database only); scan and advisory use models,<FILL>,<FILL>,<FILL>,
+Pharmacist review of brand mappings,per hour,verifying rows so a duplicate can be stated plainly,<FILL>,<FILL>,<FILL>,
+Training and set-up,per pharmacy,,<FILL>,<FILL>,<FILL>,
+Support,per month,,<FILL>,<FILL>,<FILL>,
+Data-source licence,per year,DDInter is non-commercial: no price may be quoted until this is settled,<FILL>,<FILL>,<FILL>,BLOCKS pricing

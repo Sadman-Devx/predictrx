@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import { AppGate } from "./auth/AppGate";
 import { useAuth } from "./auth/AuthContext";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import ReviewConfirm from "./components/ReviewConfirm";
@@ -41,8 +42,8 @@ export default function App() {
       <Route path="reset-password" element={<ResetPassword />} />
       <Route path="verify-email" element={<VerifyEmail />} />
 
-      {/* Everything else needs a session */}
-      <Route element={<ProtectedRoute />}>
+      {/* Everything else needs a session. Only "/" is different: a visitor who is not signed in sees the public home page there. */}
+      <Route element={<AppGate />}>
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
           {/* Every signed-in role: account details, resend verification, change password. */}

@@ -45,7 +45,7 @@ export function EvidenceCountBadge({ count }: { count: number }) {
   );
 }
 
-function EvidenceRow({ item, fallback }: { item: EvidenceItem; fallback: number }) {
+function EvidenceRow({ item, fallback, hideConfidence }: { item: EvidenceItem; fallback: number; hideConfidence?: boolean }) {
   const { t } = useI18n();
   const name = evidenceSourceName(item);
   const link = evidenceLink(item);
@@ -92,24 +92,26 @@ function EvidenceRow({ item, fallback }: { item: EvidenceItem; fallback: number 
         item.available && <p className="muted small">{t("evidence.excerpt.none")}</p>
       )}
 
-      <div className="ev-conf">
-        <div className="ev-conf-head">
-          <span className="confidence-label">{t("confidence.title")}</span>
-          <strong>{percent}%</strong>
-          <span className="muted small">{levelText}</span>
+      {!hideConfidence && (
+        <div className="ev-conf">
+          <div className="ev-conf-head">
+            <span className="confidence-label">{t("confidence.title")}</span>
+            <strong>{percent}%</strong>
+            <span className="muted small">{levelText}</span>
+          </div>
+          <div
+            className="confidence-bar"
+            role="meter"
+            aria-label={t("confidence.title")}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+            aria-valuetext={`${percent}% · ${levelText}`}
+          >
+            <span style={{ width: `${percent}%` }} />
+          </div>
         </div>
-        <div
-          className="confidence-bar"
-          role="meter"
-          aria-label={t("confidence.title")}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-          aria-valuetext={`${percent}% · ${levelText}`}
-        >
-          <span style={{ width: `${percent}%` }} />
-        </div>
-      </div>
+      )}
 
       {license && (
         <p className="muted small ev-meta">
@@ -126,6 +128,8 @@ interface PanelProps {
   confidence: number;
   /** A confidence is never shown without its basis: how many sources, which ones, and the verification result. */
   basis: ConfidenceBasis;
+  /** Pharmacy counter: a quick look-up has no per-finding confidence score, so no bar or percentage is shown. */
+  hideConfidence?: boolean;
 }
 
 /**
@@ -133,7 +137,7 @@ interface PanelProps {
  * Each source shows its name (a link when one is known), a short quote from it and a confidence bar.
  * Conflict findings can still open the lens with an explicit unavailable state when no evidence is attached.
  */
-export function EvidencePanel({ evidence, confidence, basis }: PanelProps) {
+export function EvidencePanel({ evidence, confidence, basis, hideConfidence }: PanelProps) {
   const { t } = useI18n();
   const uid = useId();
   const [open, setOpen] = useState(false);
@@ -143,7 +147,9 @@ export function EvidencePanel({ evidence, confidence, basis }: PanelProps) {
   if (evidence.length === 0 && !isConflict) return null;
 
   const basisText = evidence.length > 0
-    ? t(evidence.length === 1 ? "confidence.basis.one" : "confidence.basis.many", {
+    ? hideConfidence
+      ? t(evidence.length === 1 ? "evidence.count.one" : "evidence.count.many", { n: evidence.length })
+      : t(evidence.length === 1 ? "confidence.basis.one" : "confidence.basis.many", {
         n: evidence.length,
         sources: basisSources(basis),
       })
@@ -176,7 +182,7 @@ export function EvidencePanel({ evidence, confidence, basis }: PanelProps) {
           {evidence.length > 0 ? (
             <ul className={`ev-list${isConflict ? " ev-list-compare" : ""}`}>
               {evidence.map((item, i) => (
-                <EvidenceRow key={`${item.type}-${item.id ?? "x"}-${i}`} item={item} fallback={confidence} />
+                <EvidenceRow key={`${item.type}-${item.id ?? "x"}-${i}`} item={item} fallback={confidence} hideConfidence={hideConfidence} />
               ))}
             </ul>
           ) : (
@@ -187,7 +193,7 @@ export function EvidencePanel({ evidence, confidence, basis }: PanelProps) {
               <p className="muted small ev-foot">
                 {basisText} · {t(VERIFY_LABEL[normalizeVerification(basis.verification_status)])}
               </p>
-              <p className="muted small ev-foot">{t("evidence.confidence.note")}</p>
+              {!hideConfidence && <p className="muted small ev-foot">{t("evidence.confidence.note")}</p>}
             </>
           )}
         </div>

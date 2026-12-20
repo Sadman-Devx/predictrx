@@ -7,6 +7,42 @@ import { formatWhen } from "../../lib/format";
 
 type LoadState = "loading" | "ready" | "unavailable";
 
+/** 0–100% scale in viewBox units; a little padding so the end caps at 0% or 100% are not clipped. */
+const CI_W = 100;
+const CI_PAD = 3;
+const CI_H = 18;
+const toX = (fraction: number) => CI_PAD + Math.min(Math.max(fraction, 0), 1) * (CI_W - 2 * CI_PAD);
+
+/**
+ * One row's interval as a small error bar: the dark mark is the measured value, the line is the 95% Wilson interval.
+ * Drawn only when both the value and the interval exist; otherwise the cell says "n/a" (never a guessed bar).
+ */
+function CiBar({ label, rate }: { label: string; rate: EvalRate }) {
+  const { t } = useI18n();
+  if (rate.value === null || !rate.ci95) return <span className="muted small">{t("trust.eval.na")}</span>;
+  const [lo, hi] = rate.ci95;
+  const x1 = toX(lo);
+  const x2 = toX(hi);
+  const cx = toX(rate.value);
+  const mid = CI_H / 2;
+  return (
+    <svg
+      className="trust-ci"
+      viewBox={`0 0 ${CI_W} ${CI_H}`}
+      preserveAspectRatio="none"
+      role="img"
+      aria-label={t("trust.eval.chart.aria", { label, value: pct(rate.value), range: ci(rate) })}
+    >
+      <line className="trust-ci-track" x1={toX(0)} y1={mid} x2={toX(1)} y2={mid} />
+      <line className="trust-ci-tick" x1={toX(0.5)} y1={mid - 3} x2={toX(0.5)} y2={mid + 3} />
+      <line className="trust-ci-range" x1={x1} y1={mid} x2={x2} y2={mid} />
+      <line className="trust-ci-cap" x1={x1} y1={mid - 4} x2={x1} y2={mid + 4} />
+      <line className="trust-ci-cap" x1={x2} y1={mid - 4} x2={x2} y2={mid + 4} />
+      <line className="trust-ci-dot" x1={cx} y1={mid - 6} x2={cx} y2={mid + 6} />
+    </svg>
+  );
+}
+
 function RateRow({ label, rate }: { label: MessageKey; rate: EvalRate | null }) {
   const { t } = useI18n();
   if (!rate) return null;
@@ -17,6 +53,7 @@ function RateRow({ label, rate }: { label: MessageKey; rate: EvalRate | null }) 
       <td>{rate.value === null ? t("trust.eval.na") : pct(rate.value)}</td>
       <td>{rate.k}/{rate.n}</td>
       <td>{range || t("trust.eval.na")}</td>
+      <td className="trust-ci-cell"><CiBar label={t(label)} rate={rate} /></td>
     </tr>
   );
 }
@@ -43,6 +80,10 @@ function Block({ title, note, block }: { title: MessageKey; note?: MessageKey; b
               <th scope="col">{t("trust.eval.col.result")}</th>
               <th scope="col">{t("trust.eval.col.kn")}</th>
               <th scope="col">{t("trust.eval.col.ci")}</th>
+              <th scope="col" className="trust-ci-cell">
+                {t("trust.eval.col.chart")}
+                <span className="trust-ci-scale muted small" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -50,7 +91,7 @@ function Block({ title, note, block }: { title: MessageKey; note?: MessageKey; b
             {block.precision_measurable === false ? (
               <tr>
                 <th scope="row">{t("trust.eval.metric.precision")}</th>
-                <td colSpan={3}>{t("trust.eval.precision.na")}</td>
+                <td colSpan={4}>{t("trust.eval.precision.na")}</td>
               </tr>
             ) : (
               <RateRow label="trust.eval.metric.precision" rate={block.precision} />
@@ -61,6 +102,7 @@ function Block({ title, note, block }: { title: MessageKey; note?: MessageKey; b
           </tbody>
         </table>
       </div>
+      <p className="muted small">{t("trust.eval.chart.hint")}</p>
 
       {block.caveats.length > 0 && (
         <>

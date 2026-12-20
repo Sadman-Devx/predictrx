@@ -1,5 +1,9 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "../styles/quickcheck.css";
+import "../styles/v3.css";
+import { DuplicateCard } from "../components/analysis/DuplicateCard";
+import { EvidencePanel } from "../components/analysis/EvidencePanel";
+import { CounterSlip } from "../components/counter/CounterSlip";
 import { DrugAutocomplete } from "../components/medication/DrugAutocomplete";
 import { ResolutionDetail } from "../components/medication/ResolutionDetail";
 import { ResolveBadge } from "../components/medication/ResolveBadge";
@@ -7,12 +11,15 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { SeverityBadge } from "../components/ui/SeverityBadge";
 import { useI18n, type MessageKey } from "../i18n";
 import { ApiRequestError } from "../lib/api";
-import { findDrugId } from "../lib/clinical";
 import { resolveMedications, type DrugSuggestion, type ResolveResult, type ResolvedMedication } from "../lib/drugs";
-import { checkInteractions, type QuickCheckResult } from "../lib/quickCheck";
+import { counterCheck, type CounterItem, type CounterResult } from "../lib/quickCheck";
 
-/** A client limit so one click cannot ask for a huge number of pairs. The server's resolver accepts up to 30 per call. */
+/** The server accepts at most this many medicines per counter check (COUNTER_CHECK_MAX_ITEMS, default 10). */
 const MAX_ROWS = 10;
+/** Idle timeout: the screen clears itself so the next customer never sees the last one's medicines. */
+const IDLE_MS = 120_000;
+const WARN_MS = 15_000;
+const ACTIVITY_EVENTS = ["keydown", "pointerdown", "pointermove", "touchstart", "wheel"] as const;
 
 type Row = {
   id: number;
@@ -27,7 +34,7 @@ type Check =
   | { kind: "idle" }
   | { kind: "running" }
   | { kind: "error"; key: MessageKey }
-  | { kind: "done"; result: QuickCheckResult | null; medicines: number; noId: string[]; left: string[] };
+  | { kind: "done"; result: CounterResult; medicines: number };
 
 /** A row takes part in the check only when the resolver found a generic AND, for a spelling match, the person confirmed it. */
 function resolvedOf(row: Row): ResolvedMedication | null {
@@ -36,8 +43,9 @@ function resolvedOf(row: Row): ResolvedMedication | null {
   return row.result;
 }
 
-function genericKey(generic: string): string {
-  return generic.trim().toLowerCase();
+function drugIdOf(row: Row): number | null {
+  const res = resolvedOf(row);
+  return res && typeof res.drug_id === "number" ? res.drug_id : null;
 }
 
 function errorKeyFor(err: unknown): MessageKey {
@@ -50,23 +58,42 @@ function errorKeyFor(err: unknown): MessageKey {
 }
 
 /**
- * Route: /quick-check (staff). A pharmacist types a few medicine names and sees the KNOWN interactions between them.
+ * Route: /quick-check (staff). The pharmacy counter: a pharmacist types medicine names and sees the KNOWN interactions
+ * and any repeated medicine, in ONE server call.
  *
- * No patient is involved and nothing is saved. It reuses the resolver, the drug lookup and the existing interaction
- * lookup. "No record found" is never worded as "safe", spelling matches must be confirmed, and anything that could
- * not be checked is listed instead of being dropped silently.
+ * Built for the counter: large type, Enter adds, Ctrl+Enter checks, "New customer" wipes everything, the screen clears
+ * itself when idle, and a badge says no names are saved. "No record" is never worded as "safe", spelling matches must be
+ * confirmed, anything not checked is listed, and the slip has generic names only (no dose).
  */
 export default function QuickCheck() {
   const { t } = useI18n();
   const [rows, setRows] = useState<Row[]>([]);
   const [check, setCheck] = useState<Check>({ kind: "idle" });
+  const [boxKey, setBoxKey] = useState(0); // remounting the search box puts the cursor back in it
+  const [notice, setNotice] = useState<MessageKey | null>(null);
+  const [idleLeft, setIdleLeft] = useState<number | null>(null);
   const nextId = useRef(1);
   const seq = useRef(new Map<number, number>()); // latest request number per row: a stale answer never overwrites a newer one
   const runSeq = useRef(0);
+  const lastActivity = useRef(Date.now());
+  const printing = useRef(false);
 
   const clearResult = useCallback(() => {
     runSeq.current += 1; // an answer still on its way belongs to an older list
     setCheck({ kind: "idle" });
+  }, []);
+
+  /** Wipes the whole screen: rows, result, errors, pending requests. */
+  const wipe = useCallback((message: MessageKey) => {
+    seq.current.clear();
+    runSeq.current += 1;
+    nextId.current = 1;
+    setRows([]);
+    setCheck({ kind: "idle" });
+    setIdleLeft(null);
+    setNotice(message);
+    setBoxKey((k) => k + 1);
+    lastActivity.current = Date.now();
   }, []);
 
   const resolve = useCallback(
@@ -91,6 +118,7 @@ export default function QuickCheck() {
     (name: string, strength?: string) => {
       if (rows.length >= MAX_ROWS) return;
       const id = nextId.current++;
+      setNotice(null);
       setRows((rs) => [...rs, { id, typed: name, strength, result: "loading", confirmed: false }]);
       void resolve(id, name, strength);
     },
@@ -110,63 +138,116 @@ export default function QuickCheck() {
     setRows((rs) => rs.map((r) => (r.id === id ? { ...r, confirmed: true } : r)));
   }
 
-  function startOver() {
-    seq.current.clear();
-    clearResult();
-    setRows([]);
-  }
-
   const pending = rows.some((r) => r.result === "loading");
-  const usable = new Set(rows.map(resolvedOf).filter((r): r is ResolvedMedication => r !== null).map((r) => genericKey(r.generic)));
+  const withDrug = rows.filter((r) => drugIdOf(r) !== null).length;
   const running = check.kind === "running";
-  const canRun = !pending && !running && usable.size >= 2;
+  const canRun = !pending && !running && withDrug >= 2;
   const full = rows.length >= MAX_ROWS;
+  const hasContent = rows.length > 0 || check.kind !== "idle";
 
-  async function onRun() {
+  const onRun = useCallback(async () => {
     if (!canRun) return;
     const run = ++runSeq.current;
+    // Every row is sent. A row without a usable drug goes with drug_id null, so the server lists it as "not checked".
+    const items: CounterItem[] = rows.map((r) => ({ drug_id: drugIdOf(r), typed: r.typed, strength: r.strength }));
+    const medicines = new Set(items.map((i) => i.drug_id).filter((x): x is number => x !== null)).size;
 
-    // one entry per generic name, in the order typed
-    const generics = new Map<string, string>();
-    for (const r of rows) {
-      const res = resolvedOf(r);
-      if (res && !generics.has(genericKey(res.generic))) generics.set(genericKey(res.generic), res.generic.trim());
-    }
-    const left = rows.filter((r) => resolvedOf(r) === null).map((r) => r.typed);
-
+    setNotice(null);
     setCheck({ kind: "running" });
     try {
-      const entries = await Promise.all([...generics.values()].map(async (name) => ({ name, id: await findDrugId(name) })));
+      const result = await counterCheck(items);
       if (run !== runSeq.current) return;
-
-      const known = entries.filter((e): e is { name: string; id: number } => e.id !== null);
-      const noId = entries.filter((e) => e.id === null).map((e) => e.name);
-
-      // Fewer than two checkable medicines: say so. An empty result here would read like "no interaction".
-      if (known.length < 2) {
-        setCheck({ kind: "done", result: null, medicines: known.length, noId, left });
-        return;
-      }
-
-      const result = await checkInteractions(known.map((e) => e.id));
-      if (run !== runSeq.current) return;
-      setCheck({ kind: "done", result, medicines: known.length, noId, left });
+      setCheck({ kind: "done", result, medicines });
     } catch (err) {
       if (run !== runSeq.current) return;
       setCheck({ kind: "error", key: errorKeyFor(err) });
     }
+  }, [canRun, rows]);
+
+  // Ctrl/Cmd + Enter runs the check from anywhere on the page (Enter alone only adds a medicine).
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        void onRun();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onRun]);
+
+  // Idle timeout: warn for the last WARN_MS, then clear. Any activity restarts the clock.
+  useEffect(() => {
+    const bump = () => {
+      lastActivity.current = Date.now();
+    };
+    for (const ev of ACTIVITY_EVENTS) window.addEventListener(ev, bump, { passive: true });
+    const timer = window.setInterval(() => {
+      if (!hasContent || printing.current) {
+        setIdleLeft(null);
+        return;
+      }
+      const left = IDLE_MS - (Date.now() - lastActivity.current);
+      if (left <= 0) wipe("qc.idle.cleared");
+      else setIdleLeft(left <= WARN_MS ? Math.ceil(left / 1000) : null);
+    }, 1000);
+    return () => {
+      for (const ev of ACTIVITY_EVENTS) window.removeEventListener(ev, bump);
+      window.clearInterval(timer);
+    };
+  }, [hasContent, wipe]);
+
+  function onPrint() {
+    printing.current = true;
+    document.body.classList.add("qc-printing");
+    const done = () => {
+      document.body.classList.remove("qc-printing");
+      window.removeEventListener("afterprint", done);
+      printing.current = false;
+      lastActivity.current = Date.now();
+    };
+    window.addEventListener("afterprint", done);
+    window.print();
   }
 
   return (
-    <section className="qc-page">
+    <section className="qc-page qc-counter">
       <PageHeader title={t("qc.title")} subtitle={t("qc.subtitle")} />
+
+      <div className="qc-topbar">
+        <span className="qc-nodata" title={t("qc.badge.noDataHint")}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+            <rect x="4" y="11" width="16" height="10" rx="2" />
+            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+          </svg>
+          {t("qc.badge.noData")}
+        </span>
+        <span className="muted small">{t("qc.badge.noDataHint")}</span>
+        <button type="button" className="btn secondary" disabled={!hasContent || running} onClick={() => wipe("qc.new.done")}>
+          {t("qc.new")}
+        </button>
+      </div>
 
       <div className="card qc-note" role="note">
         <p>{t("qc.note")}</p>
       </div>
 
+      {idleLeft !== null && (
+        <div className="qc-idle" role="alert">
+          <p>{t("qc.idle.warn", { n: idleLeft })}</p>
+          <button type="button" className="btn" onClick={() => { lastActivity.current = Date.now(); setIdleLeft(null); }}>
+            {t("qc.idle.keep")}
+          </button>
+        </div>
+      )}
+
+      <div role="status" aria-live="polite">
+        {notice && <p className="qc-cleared muted">{t(notice)}</p>}
+      </div>
+
       <div className="card">
-        <DrugAutocomplete onPick={onPick} onSubmitText={(txt) => add(txt)} disabled={full} />
+        <DrugAutocomplete key={boxKey} autoFocus onPick={onPick} onSubmitText={(txt) => add(txt)} disabled={full} />
+        <p className="muted small">{t("qc.enterHint")} {t("qc.runHint")}</p>
         {full && <p className="muted small">{t("qc.max", { n: MAX_ROWS })}</p>}
 
         <h2 className="med-list-title">{t("med.list.title")}</h2>
@@ -224,7 +305,7 @@ export default function QuickCheck() {
             {t(running ? "qc.running" : "qc.run")}
           </button>
           {rows.length > 0 && (
-            <button type="button" className="btn secondary" disabled={running} onClick={startOver}>{t("qc.reset")}</button>
+            <button type="button" className="btn secondary" disabled={running} onClick={() => wipe("qc.new.done")}>{t("qc.reset")}</button>
           )}
           {!canRun && !running && <p id="qc-hint" className="muted small">{t("qc.need")}</p>}
         </div>
@@ -235,71 +316,86 @@ export default function QuickCheck() {
       </div>
 
       {check.kind === "done" && (
-        <section className="card qc-result" aria-labelledby="qc-result-title">
-          <h2 id="qc-result-title">{t("qc.result.title")}</h2>
+        <>
+          <section className="card qc-result" aria-labelledby="qc-result-title">
+            <h2 id="qc-result-title">{t("qc.result.title")}</h2>
 
-          {check.result === null ? (
-            <p>{t("qc.need")}</p>
-          ) : (
-            <>
-              <p className="muted small">
-                {check.result.checked_pairs === null
-                  ? t("qc.result.summaryN", { n: check.medicines })
-                  : t("qc.result.summary", { pairs: check.result.checked_pairs, n: check.medicines })}
-              </p>
+            <p className="muted small">
+              {t("qc.result.summary", { pairs: check.result.n_pairs_checked, n: check.medicines })}
+            </p>
 
-              {check.result.pairs.length === 0 ? (
-                <div className="pcard-notes" role="note">
-                  <p>{t("qc.result.none")}</p>
-                </div>
-              ) : (
-                <>
-                  <h3>{t("qc.result.found")}</h3>
-                  <ul className="qc-pairs">
-                    {check.result.pairs.map((p) => (
-                      <li key={p.id} className="qc-pair">
+            {/* F2.2: the same generic entered more than once, shown first. */}
+            {check.result.duplicates.length > 0 && <DuplicateCard groups={check.result.duplicates} />}
+
+            {check.result.pairs.length === 0 ? (
+              <div className="pcard-notes" role="note">
+                <p>{t("qc.result.none")}</p>
+              </div>
+            ) : (
+              <>
+                <h3>{t("qc.result.found")}</h3>
+                <ul className="qc-pairs">
+                  {check.result.pairs.map((p) => {
+                    const entered = [...p.entered_names_a, ...p.entered_names_b];
+                    return (
+                      <li key={`${p.drug_a.id}-${p.drug_b.id}`} className="qc-pair">
                         <div className="qc-pair-head">
-                          <strong>{p.drug_a} + {p.drug_b}</strong>
+                          <strong>{p.drug_a.generic_name} + {p.drug_b.generic_name}</strong>
                           <SeverityBadge severity={p.severity} />
                         </div>
-                        {p.mechanism && (
-                          <p className="small"><span className="muted">{t("qc.result.mechanism")}:</span> {p.mechanism}</p>
-                        )}
-                        <p className="small muted">
-                          {p.no_source ? (
-                            t("qc.result.noSource")
-                          ) : (
-                            <>
-                              {t("qc.result.source")}: {p.source}
-                              {p.source_ref && (
-                                <>
-                                  {" · "}
-                                  {/^https?:\/\//i.test(p.source_ref) ? (
-                                    <a href={p.source_ref} target="_blank" rel="noreferrer">{p.source_ref}</a>
-                                  ) : (
-                                    p.source_ref
-                                  )}
-                                </>
-                              )}
-                            </>
-                          )}
-                        </p>
+                        {entered.length > 0 && <p className="small qc-entered">{t("qc.result.entered", { names: entered.join(", ") })}</p>}
+                        {p.severity_conflict && <p className="small" role="note">{t("qc.result.conflict")}</p>}
+                        {p.evidence.length === 0 && <p className="small muted">{t("qc.result.noSource")}</p>}
+                        {/* F2.2: the same evidence panel as the analysis result: source, excerpt, link. No confidence bar here. */}
+                        <EvidencePanel
+                          evidence={p.evidence}
+                          confidence={0}
+                          hideConfidence
+                          basis={{
+                            verification_status: p.severity_conflict ? "conflict" : "unverified",
+                            evidence_count: p.evidence.length,
+                            sources: [...new Set(p.evidence.map((e) => e.source_name || e.source).filter(Boolean))],
+                          }}
+                        />
                       </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </>
-          )}
+                    );
+                  })}
+                </ul>
+              </>
+            )}
 
-          {(check.noId.length > 0 || check.left.length > 0) && (
-            <div className="qc-excluded">
-              <h3>{t("qc.result.excluded.title")}</h3>
-              {check.noId.length > 0 && <p className="small">{t("qc.result.excluded.noId", { names: check.noId.join(", ") })}</p>}
-              {check.left.length > 0 && <p className="small">{t("qc.result.excluded.unconfirmed", { names: check.left.join(", ") })}</p>}
+            {check.result.no_record.length > 0 && (
+              <div className="pcard-notes" role="note">
+                <h3>{t("qc.result.noRecord.title")}</h3>
+                <ul>
+                  {check.result.no_record.map((p) => (
+                    <li key={`${p.drug_a.id}-${p.drug_b.id}`}>{p.drug_a.generic_name} + {p.drug_b.generic_name}</li>
+                  ))}
+                </ul>
+                {/* "No record" is never "safe". */}
+                <p>{t("qc.result.noRecord.note")}</p>
+              </div>
+            )}
+
+            {check.result.not_checked.length > 0 && (
+              <div className="qc-excluded">
+                <h3>{t("qc.result.excluded.title")}</h3>
+                <ul>
+                  {check.result.not_checked.map((n) => (
+                    <li key={n.index} className="small">{t(`qc.result.notChecked.${n.reason}`, { name: n.typed || "—" })}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="entry-footer">
+              <button type="button" className="btn secondary" onClick={onPrint}>{t("qc.print")}</button>
+              <p className="muted small">{t("qc.print.hint")}</p>
             </div>
-          )}
-        </section>
+          </section>
+
+          <CounterSlip result={check.result} />
+        </>
       )}
     </section>
   );

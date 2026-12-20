@@ -30,8 +30,8 @@ SCOPE_TEXT = {
         "required": False,
         "label_bn": "পরিবারের দেখার সম্মতি",
         "label_en": "Family view consent",
-        "purpose_bn": "লিঙ্ক করা পরিবারের সদস্যকে শুধু-পড়ার সারসংক্ষেপ দেখতে দেয়।",
-        "purpose_en": "Lets linked family members see a read-only summary.",
+        "purpose_bn": "লিঙ্ক করা পরিবারের সদস্যকে শুধু-পড়ার সারসংক্ষেপ দেখতে দেয়। স্বাস্থ্য-তথ্য ছাড়া একটি ছোট অ্যালার্ট ইমেইলও পাঠানো যেতে পারে; এটি ডিফল্টে বন্ধ।",
+        "purpose_en": "Lets linked family members see a read-only summary. A short alert email without health details can also be sent to them; it is off by default.",
     },
     RETAIN_IMAGES_SCOPE: {
         "required": False,

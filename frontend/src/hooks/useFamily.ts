@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiRequestError } from "../lib/api";
-import { getFamilySummary, listFamilyPatients, type FamilyPatientItem, type FamilySummaryView } from "../lib/family";
+import {
+  getFamilySummary,
+  getFamilyTimeline,
+  listFamilyPatients,
+  type FamilyPatientItem,
+  type FamilySummaryView,
+  type FamilyTimelinePoint,
+} from "../lib/family";
 
 /**
  *  loading — request in flight
@@ -74,4 +81,34 @@ export function useFamilySummary(patientId: number) {
 
   const retry = useCallback(() => setAttempt((a) => a + 1), []);
   return { summary, state, retry };
+}
+
+/** The finished analyses of one shared patient, newest first (for the timeline strip). A failure never blocks the page. */
+export function useFamilyTimeline(patientId: number) {
+  const [points, setPoints] = useState<FamilyTimelinePoint[]>([]);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+
+  useEffect(() => {
+    if (patientId <= 0) return;
+    const controller = new AbortController();
+    let cancelled = false;
+    setState("loading");
+    getFamilyTimeline(patientId, controller.signal)
+      .then((list) => {
+        if (cancelled) return;
+        setPoints(list);
+        setState("ready");
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setPoints([]);
+        setState("error");
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [patientId]);
+
+  return { points, state };
 }

@@ -14,6 +14,7 @@ const MODEL_CARD_OK = /^https?:\/\//i.test(MODEL_CARD_URL);
 const LIMITS: MessageKey[] = [
   "trust.limit.coverage",
   "trust.limit.brands",
+  "trust.limit.duplicates",
   "trust.limit.labs",
   "trust.limit.norecord",
   "trust.limit.synthetic",

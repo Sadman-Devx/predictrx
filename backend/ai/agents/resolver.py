@@ -8,7 +8,14 @@ unconfirmed medications). The Resolver therefore does NOT re-decide that link: t
   * turns anything without a drug link into an explicit GAP with candidate suggestions (never auto-applied).
 
 Output: resolved_drugs [{drug_id, generic, medication_ids, labels, crosschecks}], gaps [medication dict + reason].
+
+The trace summary also reports `duplicate_groups=N`: how many generic drugs appear 2+ times in the list. It is counted by
+the SAME function as the analysis result, the medication-entry hint and the counter check
+(`apps.drugs.duplicates.group_duplicates`), so the trace can never disagree with what the screens show. It is a number
+for the trace only: it does not change `resolved_drugs`, `gaps` or anything downstream.
 """
+from apps.drugs.duplicates import group_duplicates
+
 from .. import mcp_client
 from ..guardrails.pii import redact
 from .common import med_label, traced
@@ -87,8 +94,15 @@ def run(state: dict) -> dict:
             entry["crosschecks"].append(check)
 
         resolved = sorted(by_drug.values(), key=lambda d: d["drug_id"])
+        # Same entries as `apps.analysis.results.duplicate_groups` builds from the frozen snapshot. Count only.
+        duplicate_groups = group_duplicates(
+            {"medication_id": m.get("medication_id"), "drug_id": m.get("drug_id"),
+             "generic_name": m.get("generic_name"), "name": m.get("brand_name") or m.get("raw_text")}
+            for m in meds
+        )
         t["output_summary"] = (
             f"{len(resolved)} distinct drugs from {len(meds)} medications; gaps={len(gaps)}; "
+            f"duplicate_groups={len(duplicate_groups)}; "
             f"crosscheck agree={counts['agree']} disagree={counts['disagree']} "
             f"unresolved={counts['unresolved']} unavailable={counts['unavailable']}; tools via {transport}"
         )

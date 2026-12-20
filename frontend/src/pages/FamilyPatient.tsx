@@ -1,12 +1,32 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import "../styles/family.css";
+import "../styles/v3.css";
+import { useAuth } from "../auth/AuthContext";
+import { FamilyTimelineStrip } from "../components/family/FamilyTimelineStrip";
 import { Icon } from "../components/ui/Icon";
 import { PageHeader } from "../components/ui/PageHeader";
 import { SeverityBadge } from "../components/ui/SeverityBadge";
-import { useFamilySummary } from "../hooks/useFamily";
+import { useFamilySummary, useFamilyTimeline } from "../hooks/useFamily";
 import { useI18n, type Lang } from "../i18n";
 import { formatWhen, paragraphs } from "../lib/format";
+import { markSeen } from "../lib/familyPrefs";
+
+const DHAKA = "Asia/Dhaka";
+
+/** "8 Nov 2026, 21:53" in one named time zone. "" when the value is missing or the zone is unknown to this browser. */
+function whenIn(value: string | null, zone: string, lang: Lang): string {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat(lang === "bn" ? "bn-BD" : "en-GB", {
+      day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: zone,
+    }).format(d);
+  } catch {
+    return "";
+  }
+}
 
 /**
  * Family view, step 2 (Day 9, NRB): the read-only latest summary of one shared patient.
@@ -19,13 +39,20 @@ import { formatWhen, paragraphs } from "../lib/format";
  */
 export default function FamilyPatient() {
   const { t, lang } = useI18n();
+  const { user } = useAuth();
   const { patientId } = useParams();
   const id = Number(patientId);
   const valid = Number.isInteger(id) && id > 0;
 
   // Hooks cannot be skipped, so an invalid id asks for patient 0, which the server answers with 404 ("gone").
   const { summary, state, retry } = useFamilySummary(valid ? id : 0);
+  const { points, state: timelineState } = useFamilyTimeline(valid ? id : 0);
   const [chosen, setChosen] = useState<Lang | null>(null);
+
+  // Opening the summary marks this update as seen on this device (clears the "new update" mark in the list).
+  useEffect(() => {
+    if (summary) markSeen(user?.id, summary.patient_id, summary.updated_at);
+  }, [summary, user?.id]);
 
   const back = (
     <Link to="/family" className="back-link">
@@ -70,7 +97,11 @@ export default function FamilyPatient() {
   const preferred: Lang = chosen ?? lang;
   const shown: Lang | null = available.includes(preferred) ? preferred : available[0] ?? null;
   const body = shown ? (shown === "bn" ? summary.text_bn : summary.text_en) : "";
-  const updated = formatWhen(summary.updated_at, lang);
+  // "Last reviewed" in two zones: the family member's own (profile, else this device) and Dhaka, where the doctor works.
+  const localZone = user?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || DHAKA;
+  const localWhen = whenIn(summary.updated_at, localZone, lang) || formatWhen(summary.updated_at, lang);
+  const dhakaWhen = whenIn(summary.updated_at, DHAKA, lang);
+  const showDhaka = dhakaWhen !== "" && localZone !== DHAKA;
 
   // "Talk to your doctor": the language of the summary being read; the other language only if that one is missing.
   const talkLang: Lang = shown ?? lang;
@@ -127,7 +158,33 @@ export default function FamilyPatient() {
         )}
       </div>
 
-      <div className="card">
+      {/* Same generic entered more than once: a fixed notice from the server (generic name only). */}
+      {summary.notices.length > 0 && (
+        <div className="pcard-notes fam-notices" role="note">
+          <h2>{t("family.notices.title")}</h2>
+          <ul>
+            {summary.notices.map((n, i) => {
+              const shownLang: Lang = (lang === "bn" ? n.message_bn : n.message_en) ? lang : lang === "bn" ? "en" : "bn";
+              return <li key={`${n.kind}-${i}`} lang={shownLang}>{shownLang === "bn" ? n.message_bn : n.message_en}</li>;
+            })}
+          </ul>
+        </div>
+      )}
+
+      <div className="card fam-timeline">
+        <h2>{t("family.timeline.title")}</h2>
+        {timelineState === "loading" && <p className="muted small" role="status">{t("common.loading")}</p>}
+        {timelineState === "error" && <p className="muted small">{t("family.timeline.error")}</p>}
+        {timelineState === "ready" && points.length === 0 && <p className="muted">{t("family.timeline.empty")}</p>}
+        {timelineState === "ready" && points.length > 0 && (
+          <>
+            <FamilyTimelineStrip points={points} />
+            <p className="muted small">{t("family.timeline.note")}</p>
+          </>
+        )}
+      </div>
+
+      <div className="card fam-meds-card">
         <h2>{t("family.medicines.title")}</h2>
         {summary.medicines.length === 0 ? (
           <p className="muted">{t("family.medicines.none")}</p>
@@ -148,9 +205,16 @@ export default function FamilyPatient() {
         <p>{t("pcard.noDose")}</p>
       </div>
 
+      {localWhen && (
+        <div className="fam-times muted small">
+          <p><strong>{t("family.lastReviewed")}</strong></p>
+          <p>{t("family.lastReviewed.local", { zone: localZone, when: localWhen })}</p>
+          {showDhaka && <p>{t("family.lastReviewed.dhaka", { when: dhakaWhen })}</p>}
+        </div>
+      )}
+
       <p className="muted small">
         {[
-          updated ? t("family.updated", { when: updated }) : "",
           summary.consent_granted_by ? t("family.consent", { who: summary.consent_granted_by }) : "",
           summary.disclaimer_version ? t("results.disclaimerVersion", { v: summary.disclaimer_version }) : "",
         ]

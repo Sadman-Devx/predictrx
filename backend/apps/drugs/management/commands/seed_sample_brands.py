@@ -1,7 +1,7 @@
 from django.core.management.base import BaseCommand
 
 from apps.drugs.models import BrandMapping, Drug
-from apps.drugs.services import clear_brand_index_cache
+from apps.drugs.services import invalidate_cache
 
 # DEV ONLY. Unreviewed sample; replace with Docs/QA's curated sheet.
 # `verified` stays False until a pharmacist/mentor reviews each row.
@@ -39,5 +39,5 @@ class Command(BaseCommand):
                 },
             )
             created += int(was_created)
-        clear_brand_index_cache()
+        invalidate_cache()
         self.stdout.write(self.style.SUCCESS(f"Seeded {created} new brand rows."))
