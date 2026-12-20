@@ -21,11 +21,13 @@ import imapBn from "./imap.bn.json";
 import imapEn from "./imap.en.json";
 import vizBn from "./viz.bn.json";
 import vizEn from "./viz.en.json";
+import landingBn from "./landing.bn.json";
+import landingEn from "./landing.en.json";
 
 // The Evidence panel strings live in their own small files (evidence.bn.json / evidence.en.json) and are merged here,
 // so every UI string still comes from i18n files and nothing is hard-coded in a component.
-const bn = { ...bnBase, ...evidenceBn, ...listBn, ...accountBn, ...evalBn, ...insightsBn, ...trustBn, ...patientNameBn, ...v2Bn, ...imapBn, ...vizBn };
-const en = { ...enBase, ...evidenceEn, ...listEn, ...accountEn, ...evalEn, ...insightsEn, ...trustEn, ...patientNameEn, ...v2En, ...imapEn, ...vizEn };
+const bn = { ...bnBase, ...evidenceBn, ...listBn, ...accountBn, ...evalBn, ...insightsBn, ...trustBn, ...patientNameBn, ...v2Bn, ...imapBn, ...vizBn, ...landingBn };
+const en = { ...enBase, ...evidenceEn, ...listEn, ...accountEn, ...evalEn, ...insightsEn, ...trustEn, ...patientNameEn, ...v2En, ...imapEn, ...vizEn, ...landingEn };
 
 export type Lang = "bn" | "en";
 export type MessageKey = keyof typeof bn;

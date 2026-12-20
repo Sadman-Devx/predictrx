@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+- Fixed `npm run build` (`tsc -b`) failing with 27 type errors in `DashboardCharts.tsx`: `DashboardSummary` in `lib/types.ts` was missing `trend_days`, `analysis_trend` and `severity_distribution`, which the backend already returns. Types only, no behaviour change.
+- Public home page: `/` now shows a landing page to a visitor who is not signed in (hero, principles, how it works, features, roles, what it does and what it cannot, sign-in call to action); a signed-in person still gets the dashboard at `/`, and every other address still redirects to `/login`. Frontend only: `pages/Landing.tsx`, `auth/AppGate.tsx`, `styles/landing.css`, `i18n/landing.{bn,en}.json`, new display-size and spacing tokens. Static page, no API calls, no new backend endpoint. Includes a "Technology" section (with a nav link) listing only what README and the requirements/package files confirm. Every claim on it reuses a Trust Center line; the sample card shows structure only (severity "unknown"), no clinical finding.
 - Duplicate therapy, part 2: the "same medicine x N" badge says "possible duplicate" when the link is unverified (review screen client-side, patient detail from the new `duplicate_certainty` field on the medication list); `manage.py run_duplicate_eval` scores the pharmacist-sourced set (recall, false alarm incl. look-alikes, kind, unlinked, certainty; test split reported once). Tested on synthetic names only.
 - Duplicate therapy follow-up: every duplicate group now carries `kinds` and `certainty` (verified brand row or generic name = confirmed, otherwise "possible duplicate, check the pack"); staff card, entry-time warning, counter result and slip heading, patient card line and family notice follow the tier. Counter summaries return `checks_flagged`. Fixed: duplicate `slip.footer` key in `v2.*.json` (the old text was winning), `seed_sample_brands` import of a function that did not exist. Wording still awaits pharmacist sign-off.
 - Lead update (duplicate therapy, counter mode, Remote Guardian): rule spec and wording for the three duplicate kinds
@@ -31,3 +33,7 @@
 - Day 4: `apps/drugs/services.py` (resolve_brand, lookup_drug, check_interaction, search), `/api/medications/resolve/`,
   `/api/drugs/search/`, DB-backed MCP server + SSE test client, `load_brands.py` + sample brand sheet, tests.
 - Repo scaffold: backend (Django/DRF), frontend (React/Vite), MCP server skeleton, docs, vitals (roadmap) module.
+- Home page header redesigned as a floating capsule (links in a segmented track, the section you are reading is highlighted as you scroll, language toggle, dark log-in button). Below 1100px the links move into a menu opened by a button (aria-expanded, closes on Escape, on choosing a link, or when the window widens). Link order now follows the page order. Frontend only: `pages/Landing.tsx`, `styles/landing.css`, `i18n/landing.{bn,en}.json`.
+- Home page header: added a "Home" link (bn/en) that scrolls back to the top of the page.
+- Landing: scroll-spy active-section line now scales with viewport height; header docks to a full-width bar on scroll; lighter outline Log in button.
+- Landing: added thin page-scroll progress line on the docked header.

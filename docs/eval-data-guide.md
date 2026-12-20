@@ -10,6 +10,15 @@ What the loader enforces (do not work around it):
 - the split comes from a stable hash unless the file gives one; loaded cases are never moved or re-labelled;
 - `expected_severity` is `none|minor|moderate|major`; `none` rows are what makes precision measurable. The set needs real `none` cases.
 The current 7 rows are provisional (`reviewed_by` empty, source notes say "pharmacist review required"). Keep them dev-only until a reviewer signs.
+
+The reviewed set is `data/fixtures/eval_cases_reviewed.csv` (55 rows, `reviewed_by` = three DIU Pharmacy
+students; the team confirmed on 2026-12-20 that each label was reviewed — the audit workbook
+`data/fixtures/1_eval_cases_labelling_filled.xlsx` still carries the original "AI-draft … pharmacist to
+confirm" notes column, which the CSV export drops). Loaded 2026-12-20: dev=31, test=24. Known gaps, recorded
+at load time: `minor` = 0 in both splits (per-severity numbers unreliable), `none` is thin (dev 2, test 1)
+and its 3 sources are weak (GPnotebook, a pharmacist Q&A site, Drugs.com). The 7 provisional rows above are
+**not** part of this set and remain unreviewed. `data/fixtures/scratch_check.csv` (`TEST ONLY` plumbing rows)
+was deleted — it must not be loaded as real labels.
 `eval_pair_candidates.csv` is only a worklist of 40 pairs whose drugs exist in the seed list (30 likely interactions, 10 likely "none"). It has **no labels**; the reviewer assigns `expected_severity` and the source. Drop any pair the reviewer cannot source. Target 40-60 labelled rows with a real mix of labels.
 
 ## 2. Brand resolution: `data/fixtures/eval_brands.csv` (existing format)
