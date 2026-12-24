@@ -18,7 +18,7 @@
 
   "trust.limit.title": "What it does not know",
   "trust.limit.coverage": "Public interaction data is incomplete and can contain errors. A missing record does not mean there is no interaction.",
-  "trust.limit.brands": "Local brand names are covered only by a small curated sample. A name that cannot be matched is shown as unresolved and is never guessed.",
+  "trust.limit.brands": "Local brand names are covered only by a small curated list (40 rows). Every row is still unverified. A name that cannot be matched is shown as unresolved and is never guessed.",
   "trust.limit.labs": "Doses, timing and the patient's full history are not assessed. In the what-if simulation, lab values and vitals do not change a severity.",
   "trust.limit.norecord": "Public data is US- and China-centric. Local products and formulations may be missing and are shown as not found.",
   "trust.limit.duplicates": "Repeated-medicine detection depends on the brand-to-generic mapping. While a mapping is unverified, or the match is only a spelling match, a repeat is shown as a possible duplicate: check the pack. Combination products and other forms of the same medicine may not be detected.",
@@ -38,12 +38,12 @@
   "trust.sources.ddinter.name": "DDInter 2.0 (drug–drug interactions)",
   "trust.sources.ddinter.text": "CC BY-NC-SA 4.0: non-commercial use only. Fine for this prototype with attribution; a paid product would need the authors' permission or a licensed source. DDInter itself states that the database is incomplete and may contain errors.",
   "trust.sources.brands.name": "Brand → generic sample (team-curated)",
-  "trust.sources.brands.text": "A small sample made by the team. A row stays unverified until a pharmacist reviews it, and the source references for the current sheet are still being completed.",
+  "trust.sources.brands.text": "40 rows made by the team, each with a MedEx listing as its source (accessed 7 Dec 2026). MedEx is a secondary source, not a manufacturer or pack record, so every row is loaded as unverified until it is checked against a primary source and reviewed by a pharmacist or mentor. Rows without a source reference were left out.",
 
   "trust.pending.title": "Still to be verified",
   "trust.pending.hint": "Stated plainly so nobody has to guess.",
-  "trust.pending.brands": "Row-level source references, and a pharmacist's review, for the brand → generic sample.",
-  "trust.pending.eval": "A test set labelled independently by a pharmacist or clinician. Until then this app quotes no accuracy figure. Measured runs, with their number of cases, are listed on the admin Evaluation page.",
+  "trust.pending.brands": "Checking all 40 brand → generic rows against a pack or manufacturer source, and a pharmacist's or mentor's review. One row (Renova 500 mg) is still disputed between sources.",
+  "trust.pending.eval": "Independent review of the test set by a licensed pharmacist or clinician. The current set has 55 cases (31 development, 24 held-out test), labelled by three Dept. of Pharmacy (DIU) students. It has no \"minor\" cases and very few \"none\" cases, so per-severity and precision numbers are unreliable. This app quotes no accuracy figure. Measured runs, with their number of cases, are listed on the admin Evaluation page.",
   "trust.pending.wording": "Review of the Bangla clinical wording (disclaimer, severity labels, patient-facing text) by a qualified clinician or mentor.",
   "trust.pending.clinical": "Clinical validation. The system has not been tested in routine care.",
 

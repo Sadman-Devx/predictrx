@@ -97,7 +97,10 @@ class TestNoPiiStored:
         auth_client(user).post(URL, _items(drugs[0].id), format="json")
         body = auth_client(make_user("admin", email_verified=True)).get("/api/counter/summary/?days=7").json()
         assert body["checks"] == 1 and body["by_max_severity"] == {"no_record": 1}
-        assert "user" not in str(body.keys())
+        # An aggregate count (`distinct_users`) is allowed and documented in docs/pilot; per-person data is not.
+        assert not {"user", "users", "user_id", "user_ids", "email", "emails", "staff"} & set(body)
+        assert user.email not in str(body) and "@" not in str(body)
+        assert body["distinct_users"] == 1
 
 
 @pytest.mark.django_db
