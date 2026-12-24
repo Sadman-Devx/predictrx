@@ -62,17 +62,10 @@ const GUARANTEES: MessageKey[] = [
 ];
 const LIMITS: MessageKey[] = ["trust.limit.coverage", "trust.limit.labs", "trust.limit.synthetic"];
 
-// Checked against README "Technology", backend/requirements/*.txt, frontend/package.json and the docker-compose files.
-// Each `items` string is "a|b|c": one chip per name. The names are in i18n too, so no text is hard-coded here.
-const TECH: { title: MessageKey; items: MessageKey }[] = [
-  { title: "landing.tech.frontend.t", items: "landing.tech.frontend.items" },
-  { title: "landing.tech.backend.t", items: "landing.tech.backend.items" },
-  { title: "landing.tech.db.t", items: "landing.tech.db.items" },
-  { title: "landing.tech.async.t", items: "landing.tech.async.items" },
-  { title: "landing.tech.ai.t", items: "landing.tech.ai.items" },
-  { title: "landing.tech.mcp.t", items: "landing.tech.mcp.items" },
-  { title: "landing.tech.deploy.t", items: "landing.tech.deploy.items" },
-];
+// Checked against README "Architecture" and "Technology", backend/requirements/*.txt, frontend/package.json and the docker-compose files.
+// Chip strings are "a|b|c": one chip per name. All text, including product names, lives in i18n.
+const chips = (v: string) => v.split("|");
+
 
 // Header links, in the same top-to-bottom order as the sections on the page ("top" is the page itself).
 const NAV: { id: string; label: MessageKey }[] = [
@@ -149,6 +142,31 @@ function useHeaderScroll(progressRef: RefObject<HTMLDivElement | null>, after = 
     };
   }, [after, progressRef]);
   return docked;
+}
+
+function ArchNode({ title, tech, text }: { title: MessageKey; tech: MessageKey; text: MessageKey }) {
+  const { t } = useI18n();
+  return (
+    <div className="card lp-arch-node">
+      <h3>{t(title)}</h3>
+      <ul className="lp-chips">
+        {chips(t(tech)).map((n) => (
+          <li key={n}>{n}</li>
+        ))}
+      </ul>
+      <p>{t(text)}</p>
+    </div>
+  );
+}
+
+function ArchLink({ label }: { label: MessageKey }) {
+  const { t } = useI18n();
+  return (
+    <div className="lp-arch-link" aria-hidden="true">
+      <span>{t(label)}</span>
+      <i>→</i>
+    </div>
+  );
 }
 
 function Brand() {
@@ -376,19 +394,41 @@ export default function Landing() {
               <h2 id="lp-tech-title">{t("landing.tech.title")}</h2>
               <p>{t("landing.tech.sub")}</p>
             </div>
-            <div className="lp-grid">
-              {TECH.map((g) => (
-                <div className="card lp-card" key={g.title}>
-                  <h3>{t(g.title)}</h3>
+            <div className="lp-arch" role="group" aria-label={t("landing.arch.aria")}>
+              <div className="lp-arch-flow">
+                <ArchNode title="landing.arch.browser.t" tech="landing.arch.browser.tech" text="landing.arch.browser.d" />
+                <ArchLink label="landing.arch.link.rest" />
+                <ArchNode title="landing.arch.api.t" tech="landing.arch.api.tech" text="landing.arch.api.d" />
+                <ArchLink label="landing.arch.link.queue" />
+                <ArchNode title="landing.arch.work.t" tech="landing.arch.work.tech" text="landing.arch.work.d" />
+              </div>
+              <div className="lp-arch-down" aria-hidden="true">↓</div>
+              <div className="card lp-arch-pipe">
+                <div className="lp-arch-pipehead">
+                  <h3>{t("landing.arch.pipe.t")}</h3>
                   <ul className="lp-chips">
-                    {t(g.items)
-                      .split("|")
-                      .map((name) => (
-                        <li key={name}>{name}</li>
-                      ))}
+                    {chips(t("landing.arch.pipe.tech")).map((n) => (
+                      <li key={n}>{n}</li>
+                    ))}
                   </ul>
                 </div>
-              ))}
+                <ol className="lp-arch-steps">
+                  {chips(t("landing.arch.pipe.steps")).map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ol>
+                <p>{t("landing.arch.pipe.d")}</p>
+              </div>
+              <p className="lp-arch-uses">
+                <span aria-hidden="true">↓ </span>
+                {t("landing.arch.uses")}
+              </p>
+              <div className="lp-arch-base">
+                <ArchNode title="landing.arch.db.t" tech="landing.arch.db.tech" text="landing.arch.db.d" />
+                <ArchNode title="landing.arch.mcp.t" tech="landing.arch.mcp.tech" text="landing.arch.mcp.d" />
+                <ArchNode title="landing.arch.ai.t" tech="landing.arch.ai.tech" text="landing.arch.ai.d" />
+              </div>
+              <p className="muted small lp-arch-deploy">{t("landing.arch.deploy")}</p>
             </div>
             <p className="muted lp-tech-note">{t("landing.tech.note")}</p>
           </div>

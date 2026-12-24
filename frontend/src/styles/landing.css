@@ -167,6 +167,35 @@ html:has(.lp) { scroll-behavior: auto; }
   border: 1px solid var(--border); border-radius: var(--radius-pill);
   background: var(--bg); color: var(--ink); font-size: var(--fs-small); font-weight: 500;
 }
+/* ===== architecture diagram ===== */
+.lp-arch { display: grid; gap: var(--space-3); }
+.lp-arch-flow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: var(--space-2); align-items: stretch; }
+.lp .lp-arch .card { margin: 0; }
+.lp-arch-node { display: grid; gap: var(--space-3); align-content: start; }
+.lp-arch-node h3, .lp-arch-pipe h3 { margin: 0; }
+.lp-arch-node p, .lp-arch-pipe p { margin: 0; color: var(--ink-muted); }
+.lp-arch-link { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 64px; color: var(--primary); text-align: center; }
+.lp-arch-link span { font-size: var(--fs-small); color: var(--ink-muted); line-height: 1.25; }
+.lp-arch-link i { font-style: normal; font-size: 24px; line-height: 1; font-weight: 700; }
+.lp-arch-down { text-align: center; color: var(--primary); font-size: 24px; font-weight: 700; line-height: 1; }
+.lp-arch-pipe { display: grid; gap: var(--space-3); border-color: var(--primary); background: var(--primary-soft); }
+.lp-arch-pipehead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.lp-arch-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) 0; counter-reset: step; }
+.lp-arch-steps li {
+  counter-increment: step; position: relative; display: inline-flex; align-items: center; min-height: 36px;
+  padding: 0 var(--space-4); margin-inline-end: 22px; border-radius: var(--radius-pill);
+  background: var(--surface); border: 1px solid var(--primary); color: var(--ink); font-weight: 600;
+}
+.lp-arch-steps li::before { content: counter(step) "."; margin-inline-end: 6px; color: var(--primary); }
+.lp-arch-steps li:not(:last-child)::after { content: "→"; position: absolute; inset-inline-end: -19px; color: var(--primary); font-weight: 700; }
+.lp .lp-arch-uses { max-width: none; margin: 0; text-align: center; color: var(--ink-muted); font-weight: 600; }
+.lp-arch-base { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4); }
+.lp .lp-arch-deploy { max-width: none; margin: var(--space-2) 0 0; text-align: center; }
+@media (max-width: 900px) {
+  .lp-arch-flow { grid-template-columns: 1fr; }
+  .lp-arch-link { flex-direction: row; justify-content: center; min-width: 0; padding: 2px 0; }
+  .lp-arch-link i { transform: rotate(90deg); }
+}
 .lp-tech-note { margin: var(--space-5) 0 0; max-width: 70ch; }
 
 /* ===== trust lists ===== */
